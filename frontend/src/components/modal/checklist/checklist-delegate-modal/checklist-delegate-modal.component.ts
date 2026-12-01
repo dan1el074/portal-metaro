@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnDestroy, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonCloseDirective, ButtonDirective, FormSelectDirective, ModalBodyComponent, ModalComponent, ModalFooterComponent, ModalHeaderComponent, ModalTitleDirective, TooltipDirective } from '@coreui/angular';
-import { Subscription } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import { ChecklistOperator, ChecklistService } from '../../../../app/services/checklist.service';
 import { ChecklistPreviewService } from '../../../../app/services/checklist-preview.service';
 import { ModalBackNavigationDirective } from '../../../../app/directive/modal-back-navigation.directive';
@@ -43,10 +43,14 @@ export class ChecklistDelegateModalComponent implements OnDestroy {
     this.visible = true;
     this.loading = true;
     this.error = '';
+    this.operators = [];
     this.subscription?.unsubscribe();
-    this.subscription = this.checklistApi.listOperators().subscribe({
-      next: (users: ChecklistOperator[]) => {
-        const allowed = this.store.state().categories.find((category) => category.id === this.categoryId)?.operators ?? [];
+    this.subscription = forkJoin({
+      users: this.checklistApi.listOperators(),
+      categories: this.checklistApi.listCategoryAccess(),
+    }).subscribe({
+      next: ({ users, categories }) => {
+        const allowed = categories.find((category) => category.id === this.categoryId)?.operators ?? [];
         this.operators = users.filter((user) => user.activated && allowed.includes(user.id));
         if (this.userId !== null && !this.operators.some((user) => user.id === this.userId)) this.userId = null;
         this.loading = false;
