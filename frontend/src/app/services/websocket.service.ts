@@ -4,11 +4,15 @@ import { environment } from '../../environments/environment';
 import { ToastrService } from './toast.service';
 import { Notification, NotificationSocketMessage } from './../interface/notification.interface';
 import { UserService } from './user.service';
+import { Subject } from 'rxjs';
+import { OrderDateJob } from '../interface/order-date-change.interface';
 
 @Injectable({
   providedIn: 'root'
 })
 export class NotificationWebSocketService {
+  public readonly orderDateProgress$ = new Subject<OrderDateJob>();
+  public readonly connected$ = new Subject<void>();
   private socket: WebSocket | null = null;
   private reconnectTimeout: any = null;
   private manualDisconnect = false;
@@ -38,10 +42,16 @@ export class NotificationWebSocketService {
     const wsUrl = `${wsBaseUrl}/ws/notifications`;
 
     this.socket = new WebSocket(wsUrl);
+    this.socket.onopen = () => this.ngZone.run(() => this.connected$.next());
 
     this.socket.onmessage = (event) => {
       this.ngZone.run(() => {
         const data: NotificationSocketMessage = JSON.parse(event.data);
+
+        if (data.type === 'ORDER_DATE_PROGRESS' && data.job) {
+          this.orderDateProgress$.next(data.job);
+          return;
+        }
 
         if (data.type === 'FORCE_LOGOUT') {
           this.handleUnauthorized();

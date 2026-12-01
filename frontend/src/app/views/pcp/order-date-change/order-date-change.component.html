@@ -1,0 +1,163 @@
+<c-container breakpoint="lg" class="h-auto px-4 kanban-page" fluid>
+  <header class="kanban-header">
+    <p class="ops-header">
+      <span class="ops-welcome">Alterar data de Ordem de Fabricação</span>
+      <span class="ops-access-level">Consulte um lote no ERP e altere as datas das ordens de fabricação</span>
+    </p>
+  </header>
+  <div class="kanban-content">
+    <c-card class="portal-card search-card border">
+      <c-card-body>
+        <form (ngSubmit)="search()">
+          <label for="lotNumber">Número do lote</label>
+          <div class="search-row">
+            <input cFormControl id="lotNumber" name="lotNumber" type="text" inputmode="numeric"
+              autocomplete="off" placeholder="Digite o número do lote" [disabled]="searching || updating || saving" [(ngModel)]="lotNumber">
+            <button class="tool-action search-action" type="submit" [disabled]="searching || updating || saving">
+              @if (searching) {
+                <c-spinner size="sm" aria-hidden="true"></c-spinner> Buscando no ERP...
+              } @else {
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+                Buscar no ERP
+              }
+            </button>
+          </div>
+        </form>
+      </c-card-body>
+    </c-card>
+    @if (updating && !progressVisible) {
+      <div class="background-progress">
+        <span>Alteração de datas em andamento · {{ completedCount }} de {{ progress.length }}</span>
+        <button class="tool-action modal-cancel" type="button" (click)="progressVisible = true">Ver progresso</button>
+      </div>
+    }
+    @if (searchedLot !== null) {
+      <section class="result-section" [orderDateStickyActions]="selectedCount > 0" aria-live="polite">
+        <div class="result-summary">
+          <span>{{ items.length }} ordem(ns) encontrada(s)</span>
+          <span class="selection-summary">{{ selectedCount }} de {{ items.length }} selecionada(s)</span>
+        </div>
+        @if (items.length) {
+          <c-card class="portal-card result-card border">
+            <div class="table-responsive">
+              <table class="result-table">
+                <thead><tr>
+                  <th class="check-column"><input type="checkbox" aria-label="Selecionar todas as ordens"
+                    [checked]="allSelected" [indeterminate]="someSelected" [disabled]="updating || saving" (change)="toggleAll($event)"></th>
+                  <th>Nº Ordem</th><th>Quantidade</th><th>Data inicial</th><th>Data final</th>
+                </tr></thead>
+                <tbody>
+                  @for (item of items; track item.orderId; let index = $index) {
+                    <tr [class.selected]="selectedOrderIds.has(item.orderId)">
+                      <td class="check-column"><input type="checkbox" [attr.aria-label]="'Selecionar ordem ' + item.orderNumber"
+                        [checked]="selectedOrderIds.has(item.orderId)" [disabled]="updating || saving" (click)="toggleItem(index, $event)"></td>
+                      <td class="order-number">{{ item.orderNumber }}</td>
+                      <td class="quantity-column"><span class="quantity-value">{{ item.quantity | number:'1.0-3' }}</span><span class="quantity-unit">un</span></td>
+                      <td>{{ item.initialDate ? (item.initialDate.slice(0, 10) | date:'dd/MM/yyyy') : '-' }}</td>
+                      <td>{{ item.finalDate ? (item.finalDate.slice(0, 10) | date:'dd/MM/yyyy') : '-' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </c-card>
+          <div class="result-actions">
+            <span class="shift-hint">Use Shift para selecionar um intervalo de ordens</span>
+            <button class="tool-action search-action" type="button" [disabled]="!selectedCount || updating || saving" (click)="openEditor()">
+              Alterar data <span class="delete-count">{{ selectedCount }}</span>
+            </button>
+          </div>
+          <div class="actions-end" aria-hidden="true"></div>
+        } @else {
+          <div class="empty-state searched-empty"><p>Nenhuma ordem encontrada para o lote <strong>{{ searchedLot }}</strong></p></div>
+        }
+      </section>
+    } @else {
+      <div class="empty-state">
+        <svg class="package-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 11h18M8 16h3"></path>
+        </svg>
+        <p>Digite um número de lote e clique em <strong>Buscar no ERP</strong></p>
+      </div>
+    }
+  </div>
+</c-container>
+
+<c-modal modalBackNavigation alignment="center" backdrop="static" [visible]="editorVisible"
+  (visibleChange)="editorVisible = $event">
+  <c-modal-header>
+    <h5 cModalTitle>Alterar data de OF</h5>
+    <button cButtonClose [disabled]="saving" (click)="editorVisible = false"></button>
+  </c-modal-header>
+  <c-modal-body>
+    <span class="selected-label" id="selectedOrdersLabel">Ordens selecionadas · {{ selectedCount }}</span>
+    <div class="selected-orders" tabindex="0" role="region" aria-labelledby="selectedOrdersLabel">
+      <table class="modal-orders-table">
+        <thead><tr><th>Nº Ordem</th><th>Quantidade</th><th>Data inicial</th><th>Data final</th></tr></thead>
+        <tbody>
+          @for (item of selectedItems; track item.orderId) {
+            <tr>
+              <td>{{ item.orderNumber }}</td>
+              <td>{{ item.quantity | number:'1.0-3' }}<span class="quantity-unit">un</span></td>
+              <td>{{ item.initialDate ? (item.initialDate.slice(0, 10) | date:'dd/MM/yyyy') : '-' }}</td>
+              <td>{{ item.finalDate ? (item.finalDate.slice(0, 10) | date:'dd/MM/yyyy') : '-' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="stock-editor">
+      <label for="dayOffset">Quantidade de dias úteis</label>
+      <div>
+        <button type="button" (click)="changeDays(-1)" [disabled]="days === -100" aria-label="Diminuir dias">−</button>
+        <input id="dayOffset" type="number" min="-100" max="100" step="1" [(ngModel)]="days"
+          [attr.aria-invalid]="!validDays" aria-describedby="daysHelp">
+        <button type="button" (click)="changeDays(1)" [disabled]="days === 100" aria-label="Aumentar dias">+</button>
+      </div>
+      <small id="daysHelp">Valores de -100 a 100, exceto zero.</small>
+      @if (!validDays) { <small class="text-danger">Informe um número inteiro diferente de zero entre -100 e 100.</small> }
+    </div>
+  </c-modal-body>
+  <c-modal-footer>
+    <button class="tool-action modal-cancel" type="button" [disabled]="saving" (click)="editorVisible = false">Cancelar</button>
+    <button class="tool-action search-action" type="button" [disabled]="!validDays || !selectedCount || updating || saving" (click)="confirmChanges()">{{ saving ? 'Salvando...' : 'Salvar' }}</button>
+  </c-modal-footer>
+</c-modal>
+
+<c-modal alignment="center" backdrop="static" [keyboard]="false" [visible]="progressVisible">
+  <c-modal-header>
+    <h5 cModalTitle>{{ updating ? 'Alterando datas das ordens' : 'Resultado das alterações' }}</h5>
+    <button cButtonClose [disabled]="closingProgress" (click)="closeProgress()"></button>
+  </c-modal-header>
+  <c-modal-body>
+    <div class="order-progress-card" [class.is-complete]="!updating">
+      <div aria-live="polite" class="progress-summary">
+        <span>{{ completedCount }} de {{ progress.length }} ordem(ns) processada(s)</span>
+        <strong>{{ progressPercent }}%</strong>
+      </div>
+      <div class="order-progress" role="progressbar" [attr.aria-valuenow]="progressPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso das alterações">
+        <div class="order-progress-fill" [style.width.%]="progressPercent"></div>
+      </div>
+      <small>{{ updating ? 'Processando as ordens...' : 'Processamento concluído' }}</small>
+    </div>
+    <div class="progress-results">
+      @for (row of progress; track row.item.orderId) {
+        <div class="progress-row">
+          <strong>OF {{ row.item.orderNumber }}</strong>
+          @switch (row.status) {
+            @case ('pending') { <span>Aguardando</span> }
+            @case ('running') { <span>Atualizando...</span> }
+            @case ('success') { <span class="text-success">{{ row.message }}</span> }
+            @case ('error') { <span class="text-danger">{{ row.message }}</span> }
+          }
+        </div>
+      }
+    </div>
+    @if (!updating) {
+      <p class="confirmation-warning">{{ successCount }} com sucesso · {{ failureCount }} com falha</p>
+    }
+  </c-modal-body>
+  <c-modal-footer>
+    <button class="tool-action modal-cancel" type="button" [disabled]="closingProgress" (click)="closeProgress()">{{ closingProgress ? 'Fechando...' : 'Fechar' }}</button>
+  </c-modal-footer>
+</c-modal>

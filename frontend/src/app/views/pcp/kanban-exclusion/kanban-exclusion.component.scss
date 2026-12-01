@@ -59,6 +59,8 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 1;
+  // Keep the button and its text on the same composited layer throughout hover.
+  transform: translate3d(0, 0, 0);
   transition: background-color .15s, border-color .15s, color .15s, transform .15s;
 
   svg {
@@ -72,7 +74,7 @@
   }
 
   &:hover:not(:disabled) {
-    transform: translateY(-1px);
+    transform: translate3d(0, -1px, 0);
   }
 
   &:disabled {
