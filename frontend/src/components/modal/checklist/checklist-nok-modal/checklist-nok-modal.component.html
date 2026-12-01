@@ -1,4 +1,4 @@
-<c-modal size="xl" [visible]="visible" (visibleChange)="visible=$event" modalBackNavigation backdrop="static" [keyboard]="false"><c-modal-header><h5 cModalTitle>Descrever não conformidade</h5><button cButtonClose (click)="close()" cTooltip="Fechar" cTooltipPlacement="bottom" aria-label="Fechar"></button></c-modal-header><c-modal-body>
+<c-modal size="xl" [visible]="visible && !suspended" (visibleChange)="onVisibleChange($event)" modalBackNavigation backdrop="static" [keyboard]="false"><c-modal-header><h5 cModalTitle>Descrever não conformidade</h5><button cButtonClose (click)="close()" cTooltip="Fechar" cTooltipPlacement="bottom" aria-label="Fechar"></button></c-modal-header><c-modal-body>
   <p class="intro">Um item NOK pode conter mais de um problema. Preencha os campos obrigatórios de cada ocorrência.</p>
   @if (loadingOptions) { <p>Carregando opções da não conformidade...</p> }
   @if (optionsError) {

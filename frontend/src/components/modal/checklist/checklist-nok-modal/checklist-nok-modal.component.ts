@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Output, inject } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, EventEmitter, Input, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { FormsModule } from '@angular/forms';
@@ -34,6 +34,7 @@ import { ChecklistService } from '../../../../app/services/checklist.service';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class ChecklistNokModalComponent {
+  @Input() suspended = false;
   @Output() saved = new EventEmitter<Problem[]>();
   protected visible=false;
   protected problems:Problem[]=[];
@@ -91,6 +92,11 @@ export class ChecklistNokModalComponent {
     this.problems=copy(problems).map(problem=>({...problem,customFields:problem.customFields??{}}));
 
     if(!this.problems.length)this.add();this.visible=true;this.cdr.detectChanges()
+  }
+
+  protected onVisibleChange(visible: boolean): void {
+    // Suspending for a confirmation must preserve the unsaved form and attachments.
+    if (!this.suspended && !visible && this.visible) this.close();
   }
 
   protected close(saved=false): void {

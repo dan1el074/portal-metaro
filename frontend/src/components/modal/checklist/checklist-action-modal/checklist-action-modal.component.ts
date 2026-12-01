@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   ButtonCloseDirective,
@@ -47,6 +47,7 @@ export interface ChecklistActionModalOptions {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChecklistActionModalComponent {
+  @Input() trackHistory = true;
   protected visible = false;
   protected options: ChecklistActionModalOptions = { title: '', message: '' };
   protected value = '';

@@ -48,6 +48,8 @@ export class ChecklistRecordEditComponent implements OnInit, ChecklistPendingCha
   protected record!: Checklist;
   protected flow!: Flow;
   protected dirty = false;
+  protected discardConfirmationOpen = false;
+  private discardConfirmation?: Promise<boolean>;
   protected saving = false;
   private memorandosRequest = 0;
   protected relatedMemorandos: ChecklistMemorando[] = [];
@@ -108,13 +110,28 @@ export class ChecklistRecordEditComponent implements OnInit, ChecklistPendingCha
     return !this.dirty || this.confirmDiscard();
   }
 
-  private async confirmDiscard(): Promise<boolean> {
-    return !!(await this.actionModal.open({
-      title: 'Descartar alterações?',
-      message: 'As respostas alteradas ainda não foram salvas.',
-      danger: true,
-      confirmLabel: 'Descartar',
-    }));
+  private confirmDiscard(): Promise<boolean> {
+    return this.discardConfirmation ??= this.askDiscard().finally(() => {
+      this.discardConfirmation = undefined;
+    });
+  }
+
+  private async askDiscard(): Promise<boolean> {
+    this.discardConfirmationOpen = true;
+    this.cdr.detectChanges();
+    try {
+      const confirmed = !!(await this.actionModal.open({
+        title: 'Descartar alterações?',
+        message: 'As respostas alteradas ainda não foram salvas.',
+        danger: true,
+        confirmLabel: 'Descartar',
+      }));
+      if (confirmed) this.dirty = false;
+      return confirmed;
+    } finally {
+      this.discardConfirmationOpen = false;
+      if (!this.destroyRef.destroyed) this.cdr.markForCheck();
+    }
   }
 
   protected changed(): void {

@@ -348,10 +348,12 @@
 
     .viewer-status-row {
       padding: 10px 16px;
+      text-align: center;
     }
 
     .viewer-status-message {
       width: 100%;
+      justify-content: center;
     }
 
     .document-card {

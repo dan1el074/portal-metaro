@@ -121,15 +121,15 @@
 
           <section class="document-section">
             @for (section of snapshot.template.sections; track section.id; let sectionIndex = $index) {
-              <div class="detail-table-container">
-                <table class="detail-table">
+              <div class="detail-table-container" stickyTableHeader>
+                <table class="detail-table" checklistCompactColumns>
                   <colgroup>
                     <col class="number-column" />
                     <col class="question-column" />
                     @for (option of section.options; track option) { <col class="mark-column" /> }
                     <col class="item-description-column" />
                   </colgroup>
-                  <thead><tr><th colspan="2" class="section-name">{{ sectionIndex + 1 }}. {{ section.name }}</th>@for (option of section.options; track option) { <th class="mark">{{ option }}</th> }<th class="item-description">{{ snapshot.category.integration === 'production' ? 'Descrição de não conformidade' : 'Descrição' }}</th></tr></thead>
+                  <thead><tr><th colspan="2" class="section-name">{{ sectionIndex + 1 }}. {{ section.name }}</th>@for (option of section.options; track option) { <th class="mark">{{ option }}</th> }<th class="item-description">@if (snapshot.category.integration === 'production') {<span class="column-title-line">Descrição de</span> <span class="column-title-line">não conformidade</span>} @else {Descrição}</th></tr></thead>
                   <tbody>
                     @for (question of section.questions; track question.id; let questionIndex = $index) {
                       <tr>

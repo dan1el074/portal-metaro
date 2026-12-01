@@ -1,4 +1,4 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -7,6 +7,11 @@ import { ChecklistPreviewService } from '../../../../../services/checklist-previ
 import { ChecklistService } from '../../../../../services/checklist.service';
 import { ToastrService } from '../../../../../services/toast.service';
 import { BackNavigationService } from '../../../../../services/back-navigation.service';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { checklistLeaveGuard } from '../../../../../config/checklist-leave.guard';
+
+@Component({ template: 'Alterar data de OF' })
+class DestinationComponent {}
 
 describe('Checklist memorandum alerts during filling and completion', () => {
   let fixture: ComponentFixture<ChecklistRecordEditComponent>;
@@ -34,7 +39,7 @@ describe('Checklist memorandum alerts during filling and completion', () => {
       { provide: BackNavigationService, useValue: jasmine.createSpyObj('BackNavigationService', ['register', 'unregister', 'runAfterOverlayClose']) },
     ] });
     TestBed.overrideComponent(ChecklistRecordEditComponent, { set: {
-      template: '<app-checklist-action-modal /><app-checklist-memorandos-modal />',
+      template: '<app-checklist-action-modal [trackHistory]="false" /><app-checklist-memorandos-modal />',
     } });
     (TestBed.inject(BackNavigationService).runAfterOverlayClose as jasmine.Spy).and.callFake((action: () => void) => action());
     spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
@@ -104,5 +109,71 @@ describe('Checklist memorandum alerts during filling and completion', () => {
     await component.save(false);
     expect(api.listRelatedMemorandos).not.toHaveBeenCalled();
     expect(store.saveRecord).toHaveBeenCalledOnceWith(component.record, component.flow, false, false, { blocked: false });
+  });
+
+  it('shares the pending discard decision and permits leaving on the first confirmation', async () => {
+    await click('Entendido'); component.dirty = true;
+    const back = TestBed.inject(BackNavigationService);
+    (back.register as jasmine.Spy).calls.reset();
+    (back.unregister as jasmine.Spy).calls.reset();
+    const first = component.canDeactivate();
+    const second = component.canDeactivate();
+    expect(second).toBe(first);
+    await settle();
+    expect(component.discardConfirmationOpen).toBeTrue();
+    await click('Descartar');
+    expect(await first).toBeTrue();
+    expect(await second).toBeTrue();
+    expect(component.dirty).toBeFalse();
+    expect(component.canDeactivate()).toBeTrue();
+    expect(back.register).not.toHaveBeenCalled();
+    expect(back.unregister).not.toHaveBeenCalled();
+    expect(store.saveRecord).not.toHaveBeenCalled();
+  });
+
+  it('preserves unsaved answers and restores the form after canceling discard', async () => {
+    await click('Entendido'); component.dirty = true;
+    const leaving = component.canDeactivate(); await settle();
+    await click('Cancelar');
+    expect(await leaving).toBeFalse();
+    expect(component.dirty).toBeTrue();
+    expect(component.discardConfirmationOpen).toBeFalse();
+    expect(store.saveRecord).not.toHaveBeenCalled();
+  });
+});
+
+describe('Checklist discard navigation', () => {
+  it('reaches the requested tool after a single discard confirmation without going back in history', async () => {
+    const record = { id: '3', flowId: 'f' };
+    TestBed.configureTestingModule({ providers: [
+      provideZonelessChangeDetection(),
+      provideRouter([
+        { path: 'qualidade/checklist/:id/edit', component: ChecklistRecordEditComponent, canDeactivate: [checklistLeaveGuard] },
+        { path: 'pcp/order-date-change', component: DestinationComponent },
+      ]),
+      { provide: ChecklistPreviewService, useValue: {
+        loadRecordContext: () => Promise.resolve({ record, flow: {}, editable: true, blocked: false }),
+        claim: () => Promise.resolve(record),
+      } },
+      { provide: ChecklistService, useValue: {} },
+      { provide: ToastrService, useValue: jasmine.createSpyObj('ToastrService', ['success', 'warning']) },
+    ] });
+    TestBed.overrideComponent(ChecklistRecordEditComponent, { set: {
+      template: '<app-checklist-action-modal [trackHistory]="false" /><app-checklist-memorandos-modal />',
+    } });
+    const harness = await RouterTestingHarness.create();
+    const editor: any = await harness.navigateByUrl('/qualidade/checklist/3/edit', ChecklistRecordEditComponent);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    editor.changed();
+    const back = spyOn(history, 'back');
+    const navigation = harness.navigateByUrl('/pcp/order-date-change', DestinationComponent);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    harness.detectChanges();
+    const buttons = Array.from(harness.routeNativeElement!.querySelectorAll('app-checklist-action-modal button')) as HTMLButtonElement[];
+    buttons.find(button => button.textContent?.trim() === 'Descartar')!.click();
+    await navigation;
+    expect(TestBed.inject(Router).url).toBe('/pcp/order-date-change');
+    expect(harness.routeNativeElement!.textContent).toContain('Alterar data de OF');
+    expect(back).not.toHaveBeenCalled();
   });
 });

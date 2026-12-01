@@ -1,4 +1,4 @@
-<c-modal modalBackNavigation [visible]="visible" (visibleChange)="onVisibleChange($event)" alignment="center" backdrop="static">
+<c-modal [modalBackNavigation]="trackHistory" [visible]="visible" (visibleChange)="onVisibleChange($event)" alignment="center" backdrop="static">
   <c-modal-header>
     <h5 cModalTitle>{{ options.title }}</h5>
     <button cButtonClose type="button" [disabled]="busy" aria-label="Fechar" cTooltip="Fechar" cTooltipPlacement="bottom" (click)="cancel()"></button>
