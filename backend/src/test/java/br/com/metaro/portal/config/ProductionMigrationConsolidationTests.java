@@ -4,6 +4,7 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
 import java.nio.charset.StandardCharsets;
@@ -25,14 +26,18 @@ class ProductionMigrationConsolidationTests {
         }
         assertThat(deployed).hasSize(18);
         for (String path : deployed.stringPropertyNames()) {
-            String sql = new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8).replace("\r\n", "\n");
+            String fileName = path.substring(path.lastIndexOf('/') + 1);
+            var resources = new PathMatchingResourcePatternResolver()
+                    .getResources("classpath*:db/**/" + fileName);
+            assertThat(resources).as("Unique deployed migration: %s", fileName).hasSize(1);
+            String sql = resources[0].getContentAsString(StandardCharsets.UTF_8).replace("\r\n", "\n");
             String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(sql.getBytes(StandardCharsets.UTF_8)));
             assertThat(hash).as(path).isEqualTo(deployed.getProperty(path));
         }
     }
 
     @Test
-    void upgradesTheProductionV17BaselineUsingOnlyThreePendingMigrationsWithoutLosingExistingData() throws Exception {
+    void upgradesTheProductionV17BaselineWithoutLosingExistingData() throws Exception {
         String url = databaseUrl();
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
             ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V1__initial_schema.sql"));
@@ -50,8 +55,8 @@ class ProductionMigrationConsolidationTests {
         }
         Flyway upgrade = flyway(url);
         assertThat(Arrays.stream(upgrade.info().pending()).map(info -> info.getVersion().toString()).toList())
-                .containsExactly("18", "19", "20");
-        assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(3);
+                .containsExactly("18", "19", "20", "21");
+        assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(4);
         upgrade.validate();
         for (MigrationInfo applied : upgrade.info().applied()) {
             if (checksums.containsKey(applied.getVersion().toString())) {
@@ -78,7 +83,7 @@ class ProductionMigrationConsolidationTests {
     void createsTheSameFinalSchemaForANewInstallationWithoutObsoleteColumnsOrConversionTables() throws Exception {
         String url = databaseUrl();
         Flyway fresh = flyway(url); fresh.migrate(); fresh.validate();
-        assertThat(fresh.info().current().getVersion().toString()).isEqualTo("20");
+        assertThat(fresh.info().current().getVersion().toString()).isEqualTo("21");
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
             assertFinalSchema(connection);
         }
@@ -86,6 +91,9 @@ class ProductionMigrationConsolidationTests {
 
     private void assertFinalSchema(Connection connection) throws Exception {
         try (var statement = connection.createStatement()) {
+            try (var rows = statement.executeQuery("SELECT COUNT(*) FROM tb_role WHERE authority = 'ROLE_ORDER_DATE_CHANGE' AND title_url = '/order-date-change' AND parent_url = '/pcp' AND activated = TRUE")) {
+                rows.next(); assertThat(rows.getInt(1)).isEqualTo(1);
+            }
             assertThatThrownBy(() -> statement.executeQuery("SELECT order_item FROM tb_serial_plate")).isInstanceOf(SQLException.class);
             assertThatThrownBy(() -> statement.executeQuery("SELECT * FROM tb_serial_plate_item_code_pending")).isInstanceOf(SQLException.class);
             try (var rows = statement.executeQuery("SELECT * FROM tb_serial_plate")) { assertThat(rows.next()).isFalse(); }
