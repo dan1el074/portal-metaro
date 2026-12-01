@@ -64,7 +64,8 @@ public class NotificationService {
     @Transactional
     public void markAsViewed(Long notificationId, Long userId) {
         Notification notification = notificationRepository.findByIdAndUserId(notificationId, userId)
-                .orElseThrow(() -> new RuntimeException("Notificação não encontrada"));
+                .orElse(null);
+        if (notification == null) return;
 
         if (notification.getViewed().equals(false)) {
             notification.setViewed(true);
@@ -85,7 +86,8 @@ public class NotificationService {
     @Transactional
     public void delete(Long notificationId, Long userId) {
         Notification notification = notificationRepository.findByIdAndUserId(notificationId, userId)
-                .orElseThrow(() -> new RuntimeException("Notificação não encontrada"));
+                .orElse(null);
+        if (notification == null) return;
 
         notificationRepository.delete(notification);
         sendNotificationRemovedToUser(userId, notificationId);
@@ -151,7 +153,7 @@ public class NotificationService {
 
             for (WebSocketSession session : sessionManager.getSessions(userId)) {
                 if (session.isOpen()) {
-                    session.sendMessage(new TextMessage(json));
+                    synchronized (session) { session.sendMessage(new TextMessage(json)); }
                 }
             }
         } catch (Exception e) {
