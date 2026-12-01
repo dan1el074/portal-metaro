@@ -42,6 +42,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     public long countByUserIdAndViewedFalse(Long userId);
 
     public Optional<Notification> findByIdAndUserId(Long id, Long userId);
+    List<Notification> findByUserIdAndActionUrl(Long userId, String actionUrl);
 
     @Modifying
     @Query("""
