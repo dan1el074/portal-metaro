@@ -1182,6 +1182,27 @@
   }
 }
 
+@media screen and (width > 768px) {
+  .metadata-grid {
+    > div {
+      min-width: min-content;
+    }
+
+    .document-label {
+      white-space: nowrap;
+    }
+
+    strong {
+      display: -webkit-box;
+      overflow: hidden;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+  }
+}
+
 @media screen and (max-width: 768px) {
   .detail-navigation {
     align-items: center;
