@@ -99,6 +99,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
         FROM Order o
         WHERE
             LOWER(o.client) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR LOWER(o.seller) LIKE LOWER(CONCAT('%', :search, '%'))
             OR LOWER(o.currentStep) LIKE LOWER(CONCAT('%', :search, '%'))
             OR LOWER(
                 CASE
@@ -117,6 +118,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
         FROM Order o
         WHERE
             LOWER(o.client) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR LOWER(o.seller) LIKE LOWER(CONCAT('%', :search, '%'))
             OR LOWER(o.currentStep) LIKE LOWER(CONCAT('%', :search, '%'))
             OR LOWER(
                 CASE
@@ -152,6 +154,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             AND LOWER(o.currentStep) = LOWER(:step)
             AND (
                 LOWER(o.client) LIKE LOWER(CONCAT('%', :search, '%'))
+                OR LOWER(o.seller) LIKE LOWER(CONCAT('%', :search, '%'))
                 OR LOWER(
                     CASE
                         WHEN o.status = 'IN_PROGRESS' AND o.checklistIntegration = true AND EXISTS (SELECT pending.id FROM OrderStep pending WHERE pending.order = o AND pending.step = o.currentStep AND pending.checklistPending = true) THEN 'Pendente'
@@ -173,6 +176,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             AND LOWER(o.currentStep) = LOWER(:step)
             AND (
                 LOWER(o.client) LIKE LOWER(CONCAT('%', :search, '%'))
+                OR LOWER(o.seller) LIKE LOWER(CONCAT('%', :search, '%'))
                 OR LOWER(
                     CASE
                         WHEN o.status = 'IN_PROGRESS' AND o.checklistIntegration = true AND EXISTS (SELECT pending.id FROM OrderStep pending WHERE pending.order = o AND pending.step = o.currentStep AND pending.checklistPending = true) THEN 'Pendente'

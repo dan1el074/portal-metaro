@@ -12,7 +12,7 @@ export const routes: Routes = [
         path: 'order-date-change',
         loadComponent: () => import('./order-date-change/order-date-change.component').then(m => m.OrderDateChangeComponent),
         canActivate: [AuthGuard],
-        data: { title: 'Alterar data de Ordem de Fabricação', roles: ['ROLE_ADMIN', 'ROLE_ORDER_DATE_CHANGE'] }
+        data: { title: 'Alterar data de OF', roles: ['ROLE_ADMIN', 'ROLE_ORDER_DATE_CHANGE'] }
       },
       {
         path: 'serial-plates',
