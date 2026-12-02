@@ -13,6 +13,8 @@ import { ChecklistClientHistoryComponent } from '../../../offcanvas/checklist-cl
 import { ChecklistEvidenceComponent } from '../../../cards/checklist-evidence/checklist-evidence.component';
 import { ChecklistMediaPreviewService } from '../../../../app/services/checklist-media-preview.service';
 import { checklistId as uid } from '../../../../app/shared/checklist-factory';
+import { StickyTableHeaderDirective } from '../../../../app/directive/sticky-table-header.directive';
+import { ChecklistCompactColumnsDirective } from '../../../../app/directive/checklist-compact-columns.directive';
 
 @Component({
   selector: 'app-checklist-record-form',
@@ -30,6 +32,8 @@ import { checklistId as uid } from '../../../../app/shared/checklist-factory';
     ChecklistNokModalComponent,
     ChecklistClientHistoryComponent,
     ChecklistEvidenceComponent,
+    StickyTableHeaderDirective,
+    ChecklistCompactColumnsDirective,
   ],
   templateUrl: './checklist-record-form.component.html',
   styleUrl: './checklist-record-form.component.scss',
@@ -39,9 +43,10 @@ export class ChecklistRecordFormComponent implements OnInit {
   @Input({ required: true }) record!: Checklist;
   @Input({ required: true }) flow!: Flow;
   @Input() saving = false;
+  @Input() modalSuspended = false;
   @Output() changed = new EventEmitter<void>();
   @Output() saveRecord = new EventEmitter<boolean>();
-  @Output() cancel = new EventEmitter<void>();
+  @Output() cancelRecord = new EventEmitter<void>();
   @ViewChild(ChecklistNokModalComponent)
   protected nokModal!: ChecklistNokModalComponent;
   protected departments: PositionMin[] = [];
@@ -94,6 +99,7 @@ export class ChecklistRecordFormComponent implements OnInit {
 
   protected attachMedia(event: Event): void {
     const input = event.target as HTMLInputElement;
+    if (!input.files?.length) return;
     for (const file of Array.from(input.files ?? [])) {
       const id = uid();
       this.record.media = [...this.record.media, { id, name: file.name, type: file.type, size: file.size }];

@@ -1,4 +1,4 @@
-import { Directive, effect, OnDestroy, untracked } from '@angular/core';
+import { booleanAttribute, Directive, effect, input, OnDestroy, untracked } from '@angular/core';
 import { ModalComponent } from '@coreui/angular';
 import { BackNavigationService } from '../services/back-navigation.service';
 
@@ -7,6 +7,7 @@ import { BackNavigationService } from '../services/back-navigation.service';
   standalone: true,
 })
 export class ModalBackNavigationDirective implements OnDestroy {
+  readonly modalBackNavigation = input(true, { transform: booleanAttribute });
   private historyRegistered = false;
 
   constructor(
@@ -14,7 +15,7 @@ export class ModalBackNavigationDirective implements OnDestroy {
     private backNavigation: BackNavigationService
   ) {
     effect(() => {
-      const visible = this.modal.visible();
+      const visible = this.modal.visible() && this.modalBackNavigation();
 
       untracked(() => {
         if (visible) {

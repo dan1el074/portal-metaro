@@ -25,8 +25,8 @@
             </div>
           </aside>
         }
-        <app-checklist-record-form [record]="record" [flow]="flow" [saving]="saving" (changed)="changed()" (saveRecord)="save($event)" (cancel)="cancel()" /></main>
+        <app-checklist-record-form [record]="record" [flow]="flow" [modalSuspended]="discardConfirmationOpen" [saving]="saving" (changed)="changed()" (saveRecord)="save($event)" (cancelRecord)="cancel()" /></main>
   }</c-container
-><app-checklist-action-modal />
+><app-checklist-action-modal [trackHistory]="false" />
 <app-checklist-upload-modal />
 <app-checklist-memorandos-modal />

@@ -1,4 +1,7 @@
 <ng-container>
+  @if (isTestEnvironment) {
+    <div class="test-environment-banner">Ambiente de teste</div>
+  }
   <c-container [fluid]="true" class="border-bottom px-4">
     <button
       cHeaderToggler

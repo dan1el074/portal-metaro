@@ -531,6 +531,13 @@
   text-align: left;
 }
 
+.column-title-line {
+  display: inline-block;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 .number {
   color: var(--cui-secondary-color);
   white-space: nowrap;
@@ -1175,6 +1182,27 @@
   }
 }
 
+@media screen and (width > 768px) {
+  .metadata-grid {
+    > div {
+      min-width: min-content;
+    }
+
+    .document-label {
+      white-space: nowrap;
+    }
+
+    strong {
+      display: -webkit-box;
+      overflow: hidden;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+  }
+}
+
 @media screen and (max-width: 768px) {
   .detail-navigation {
     align-items: center;
@@ -1274,7 +1302,7 @@
   }
 
   .document-section {
-    padding: 16px 18px;
+    padding: 16px 0px;
   }
 
   .detail-table .number-column {
@@ -1321,3 +1349,67 @@
 .history-details { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--cui-secondary-color); }
 .history-timeline .history-details { white-space: normal; }
 .status-badge.justified { color: #9a6500; background: #d9900018; }
+
+@media screen {
+  .inspection-page:not(.print-preview-mode) {
+    .detail-table {
+      min-width: var(--checklist-min-width, 425px);
+      table-layout: fixed;
+    }
+
+    .detail-table .number-column {
+      width: var(--checklist-compact-width, 48px);
+    }
+
+    .detail-table .mark-column {
+      width: var(--checklist-compact-width, 50px);
+    }
+
+    .detail-table .item-description-column {
+      width: min(300px, 35%);
+    }
+
+    .detail-table th {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .detail-table .number {
+      width: auto;
+      white-space: nowrap;
+      overflow-wrap: normal;
+      word-break: normal;
+    }
+
+    .detail-table .mark {
+      width: auto;
+      white-space: nowrap;
+      overflow-wrap: normal;
+      word-break: normal;
+    }
+
+    .detail-table .item-description {
+      width: auto;
+      max-width: 300px;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+@media screen and (max-width: 991.98px) {
+  .inspection-page:not(.print-preview-mode) {
+    padding-right: 12px !important;
+    padding-left: 12px !important;
+
+    .document-viewer-header {
+      margin-right: -12px;
+      margin-left: -12px;
+    }
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .inspection-page:not(.print-preview-mode) .detail-table .number-column {
+    width: 0;
+  }
+}

@@ -18,6 +18,8 @@ import { isProductionKit, recordTitle } from '../../../../../shared/checklist-ru
 import { ReportPreviewService } from '../../../../../services/report-preview.service';
 import { firstValueFrom } from 'rxjs';
 import { BackNavigationService } from '../../../../../services/back-navigation.service';
+import { ChecklistCompactColumnsDirective } from '../../../../../directive/checklist-compact-columns.directive';
+import { StickyTableHeaderDirective } from '../../../../../directive/sticky-table-header.directive';
 
 @Component({
   selector: 'app-checklist-record-detail',
@@ -38,6 +40,8 @@ import { BackNavigationService } from '../../../../../services/back-navigation.s
     ChecklistUpdateOrderModalComponent,
     ChecklistEvidenceComponent,
     ChecklistDelegateModalComponent,
+    ChecklistCompactColumnsDirective,
+    StickyTableHeaderDirective,
   ],
   templateUrl: './checklist-record-detail.component.html',
   styleUrl: './checklist-record-detail.component.scss',

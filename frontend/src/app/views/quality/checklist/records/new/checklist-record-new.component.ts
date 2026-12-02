@@ -35,6 +35,8 @@ export class ChecklistRecordNewComponent implements OnInit, ChecklistPendingChan
   protected record!: Checklist;
   protected flow!: Flow;
   protected dirty = false;
+  protected discardConfirmationOpen = false;
+  private discardConfirmation?: Promise<boolean>;
   protected get snapshot() { return this.flow.plan.find((item) => item.template.id === this.record.templateId)!; }
 
   public async ngOnInit(): Promise<void> {
@@ -61,13 +63,28 @@ export class ChecklistRecordNewComponent implements OnInit, ChecklistPendingChan
     return !this.dirty || this.confirmDiscard();
   }
 
-  private async confirmDiscard(): Promise<boolean> {
-    return !!(await this.actionModal.open({
-      title: 'Descartar preenchimento?',
-      message: 'As respostas ainda não foram salvas.',
-      danger: true,
-      confirmLabel: 'Descartar',
-    }));
+  private confirmDiscard(): Promise<boolean> {
+    return this.discardConfirmation ??= this.askDiscard().finally(() => {
+      this.discardConfirmation = undefined;
+    });
+  }
+
+  private async askDiscard(): Promise<boolean> {
+    this.discardConfirmationOpen = true;
+    this.cdr.detectChanges();
+    try {
+      const confirmed = !!(await this.actionModal.open({
+        title: 'Descartar preenchimento?',
+        message: 'As respostas ainda não foram salvas.',
+        danger: true,
+        confirmLabel: 'Descartar',
+      }));
+      if (confirmed) this.dirty = false;
+      return confirmed;
+    } finally {
+      this.discardConfirmationOpen = false;
+      this.cdr.markForCheck();
+    }
   }
 
   protected changed(): void {
