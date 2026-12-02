@@ -103,11 +103,11 @@
           @if (snapshot.category.erp || snapshot.category.serial) {
             <div class="metadata-grid">
               @if (snapshot.category.erp) {
-                <div class="metadata-order"><span class="document-label">Pedido</span><strong>{{ flow.order || '—' }}</strong></div>
-                <div class="metadata-client"><span class="document-label">Cliente</span><strong>{{ flow.client || '—' }}</strong></div>
-                <div class="metadata-item"><span class="document-label">Item</span><strong>{{ flow.item || '—' }}</strong></div>
+                <div class="metadata-order"><span class="document-label">Pedido</span><strong>{{ flow.order || '-' }}</strong></div>
+                <div class="metadata-client"><span class="document-label">Cliente</span><span [title]="flow.client"><strong>{{ flow.client || '-' }}</strong></span></div>
+                <div class="metadata-item"><span class="document-label">Item</span><span [title]="flow.item"><strong>{{ flow.item || '-' }}</strong></span></div>
               }
-              @if (snapshot.category.serial) { <div class="metadata-serial"><span class="document-label">Nº Série</span><strong>{{ flow.serial || '—' }}</strong></div> }
+              @if (snapshot.category.serial) { <div class="metadata-serial"><span class="document-label">Nº Série</span><strong>{{ flow.serial || '-' }}</strong></div> }
             </div>
           }
 
@@ -129,7 +129,7 @@
                     @for (option of section.options; track option) { <col class="mark-column" /> }
                     <col class="item-description-column" />
                   </colgroup>
-                  <thead><tr><th colspan="2" class="section-name">{{ sectionIndex + 1 }}. {{ section.name }}</th>@for (option of section.options; track option) { <th class="mark">{{ option }}</th> }<th class="item-description">@if (snapshot.category.integration === 'production') {<span class="column-title-line">Descrição de</span> <span class="column-title-line">não conformidade</span>} @else {Descrição}</th></tr></thead>
+                  <thead><tr><th colspan="2" class="section-name">{{ sectionIndex + 1 }}. {{ section.name }}</th>@for (option of section.options; track option) { <th class="mark">{{ option }}</th> }<th class="item-description">@if (snapshot.category.integration === 'production') {<span class="column-title-line">Descrição de não conformidade</span>} @else {Descrição}</th></tr></thead>
                   <tbody>
                     @for (question of section.questions; track question.id; let questionIndex = $index) {
                       <tr>
