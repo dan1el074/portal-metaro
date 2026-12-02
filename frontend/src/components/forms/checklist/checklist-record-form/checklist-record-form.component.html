@@ -53,12 +53,8 @@
         let sectionIndex = $index
         ) {
         <section class="check-section">
-          <div class="section-heading">
-            <span>{{ sectionIndex + 1 }}</span>
-            <h2>{{ section.name }}</h2>
-          </div>
-          <div class="table-responsive">
-            <table class="table checklist-striped-table align-middle">
+          <div class="table-responsive" stickyTableHeader>
+            <table class="table checklist-striped-table align-middle" checklistCompactColumns>
               <colgroup>
                 <col class="number-column" />
                 <col class="question-column" />
@@ -69,15 +65,14 @@
               </colgroup>
               <thead>
                 <tr>
-                  <th class="number">#</th>
-                  <th class="question-cell">Item</th>
+                  <th colspan="2" scope="colgroup" class="section-name">{{ sectionIndex + 1 }}. {{ section.name }}</th>
                   @for (option of section.options; track option) {
-                  <th class="option">{{ option }}</th>
+                  <th scope="col" class="option">{{ option }}</th>
                   }
                   @if (snapshot.category.integration === "production") {
-                  <th class="nok-col">Descrição de não conformidade</th>
+                  <th scope="col" class="nok-col"><span class="column-title-line">Descrição de</span> <span class="column-title-line">não conformidade</span></th>
                   } @else {
-                  <th class="description-col">Descrição</th>
+                  <th scope="col" class="description-col">Descrição</th>
                   }
                 </tr>
               </thead>
@@ -165,12 +160,12 @@
   }
 </div>
 <div class="page-actions">
-  <button cButton color="secondary" variant="outline" [disabled]="saving" (click)="cancel.emit()">
+  <button cButton color="secondary" variant="outline" [disabled]="saving" (click)="cancelRecord.emit()">
     Cancelar</button><button cButton color="secondary" [disabled]="saving" (click)="saveRecord.emit(false)">
     <app-checklist-icon name="save" /> Salvar rascunho</button><button cButton color="primary"
     [disabled]="saving" [attr.aria-busy]="saving" (click)="saveRecord.emit(true)">
     <app-checklist-icon name="circle-check" /> Finalizar
   </button>
 </div>
-<app-checklist-nok-modal (saved)="saveProblems($event)" />
+<app-checklist-nok-modal [suspended]="modalSuspended" (saved)="saveProblems($event)" />
 <app-checklist-client-history #history />

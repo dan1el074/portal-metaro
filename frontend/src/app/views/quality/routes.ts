@@ -42,7 +42,7 @@ export const routes: Routes = [
       },
       {
         path: ':id/edit',
-        data: { title: 'Editar checklist' },
+        data: { title: 'Editar' },
         canDeactivate: [checklistLeaveGuard],
         loadComponent: () => import('./checklist/records/edit/checklist-record-edit.component').then((m) => m.ChecklistRecordEditComponent)
       },
