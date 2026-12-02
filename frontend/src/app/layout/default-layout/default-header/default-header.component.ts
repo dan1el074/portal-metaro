@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, input, OnInit, Output, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { AvatarComponent, BadgeComponent, BreadcrumbComponent, BreadcrumbItemComponent, BreadcrumbRouterComponent, ColorModeService, ContainerComponent, DropdownComponent, DropdownItemDirective, DropdownMenuDirective, DropdownToggleDirective, HeaderComponent, HeaderNavComponent, HeaderTogglerDirective, IBreadcrumbItem, SidebarToggleDirective } from '@coreui/angular';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,6 +17,7 @@ import { LayoutButtonSearchComponent } from './layout-button-search/layout-butto
 @Component({
   selector: 'app-default-header',
   templateUrl: './default-header.component.html',
+  styleUrl: './default-header.component.scss',
   imports: [
     ContainerComponent,
     HeaderTogglerDirective,
@@ -45,6 +46,7 @@ export class DefaultHeaderComponent extends HeaderComponent implements OnInit {
   @Output()
   protected openModal = new EventEmitter<any>();
   protected apiUrl = environment.apiUrl;
+  protected readonly isTestEnvironment = true;
   readonly icons = { cilBell, cilMenu, cilTask, cilSettings, cilAccountLogout, cilX, cilPaperclip, cilCommentBubble, cilTrash };
   readonly sidebarId = input('sidebar1');
   protected readonly checklistBreadcrumbs = signal<IBreadcrumbItem[] | null>(null);
