@@ -46,7 +46,7 @@ export class DefaultHeaderComponent extends HeaderComponent implements OnInit {
   @Output()
   protected openModal = new EventEmitter<any>();
   protected apiUrl = environment.apiUrl;
-  protected readonly isTestEnvironment = true;
+  protected readonly isTestEnvironment = inject(DOCUMENT).location?.hostname === 'portal-teste.metaro.com.br';
   readonly icons = { cilBell, cilMenu, cilTask, cilSettings, cilAccountLogout, cilX, cilPaperclip, cilCommentBubble, cilTrash };
   readonly sidebarId = input('sidebar1');
   protected readonly checklistBreadcrumbs = signal<IBreadcrumbItem[] | null>(null);
