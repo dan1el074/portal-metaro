@@ -16,6 +16,8 @@ public class OrderDateItemDto {
     private Long orderNumber;
     @JsonAlias("num_lote")
     private Long lotNumber;
+    @JsonAlias("descricao")
+    private String description;
     @JsonAlias("quantidade")
     private BigDecimal quantity;
     @JsonAlias("dt_inicial")

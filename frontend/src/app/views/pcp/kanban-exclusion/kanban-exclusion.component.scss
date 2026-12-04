@@ -22,6 +22,10 @@
   box-shadow: 0 2px 8px rgba(var(--cui-emphasis-color-rgb), .07);
 }
 
+:host-context([data-coreui-theme='dark']) .portal-card {
+  box-shadow: none;
+}
+
 .search-card c-card-body {
   padding: 20px;
 }

@@ -49,6 +49,28 @@ class OrderDateClientTests {
     }
 
     @Test
+    void mapsLotDescriptionAndExposesItToPortal() {
+        server.expect(requestTo("https://focco.example/lots?chave=test-key&num_lote=6039000"))
+                .andRespond(withSuccess("""
+                    {"succeeded":true,"value":[{"id_ordem":401242,"num_ordem":27688,"num_lote":6039000,"descricao":"123 - EQUIPAMENTO","quantidade":2,"dt_inicial":"2026-09-22T00:00:00","dt_final":"2026-09-24T00:00:00"}]}
+                    """, MediaType.APPLICATION_JSON));
+        assertThat(client.findByLotNumber(6039000)).singleElement().satisfies(item -> {
+            assertThat(item.getOrderId()).isEqualTo(401242);
+            assertThat(item.getOrderNumber()).isEqualTo(27688);
+            assertThat(item.getLotNumber()).isEqualTo(6039000);
+            assertThat(item.getDescription()).isEqualTo("123 - EQUIPAMENTO");
+            assertThat(item.getQuantity()).isEqualByComparingTo("2");
+            assertThat(item.getInitialDate()).isEqualTo("2026-09-22T00:00:00");
+            assertThat(item.getFinalDate()).isEqualTo("2026-09-24T00:00:00");
+            var json = new ObjectMapper().valueToTree(item);
+            assertThat(json.path("description").asText()).isEqualTo("123 - EQUIPAMENTO");
+            assertThat(json.path("orderId").asLong()).isEqualTo(401242);
+            assertThat(json.has("descricao")).isFalse();
+        });
+        server.verify();
+    }
+
+    @Test
     void calculatesIndustrialDaysThenPostsBothDatesWithBearerAndWithoutKey() {
         server.expect(requestTo("https://focco.example/calendar?chave=test-key&data=2-11-2026&contagem=-5"))
                 .andExpect(method(HttpMethod.GET)).andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer test-token"))

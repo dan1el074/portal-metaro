@@ -1,3 +1,20 @@
+:host {
+  display: contents;
+}
+
+.border-bottom {
+  border-bottom: none !important;
+}
+
+.header-breadcrumb {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  background: var(--cui-body-bg);
+  border-bottom: 1px solid var(--cui-border-color);
+  margin-top:-1px;
+}
+
 .test-environment-banner {
   flex: 0 0 100%;
   padding: 4px 16px;

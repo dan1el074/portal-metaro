@@ -68,6 +68,60 @@ describe('Checklist server context and audit normalization', () => {
     expect(record.logs[0].displayDetails).toBe('Detalhes do evento FINISHED_WITH_OPEN_MEMORANDOS');
   });
 
+  it('combines creation and serial waiver into one history entry', async () => {
+    const loaded = store.loadRecordContext('1');
+    const details = 'Administrador do portal confirmou a criação sem número de série.';
+    flushContext('1', [], { logs: [
+      { id: 1, action: 'CREATED', actor: 'Daniel Vargas', at: '2026-12-03T18:00:00.001Z', details: 'Registro de checklist criado manualmente.' },
+      { id: 2, action: 'SERIAL_WAIVED', actor: 'Daniel Vargas', at: '2026-12-03T18:00:00.005Z', details },
+    ] });
+    const { record } = await loaded;
+    expect(record.logs.length).toBe(1);
+    expect(record.logs[0].id).toBe('1');
+    expect(record.logs[0].actor).toBe('Daniel Vargas');
+    expect(record.logs[0].action).toBe('Checklist iniciado');
+    expect(record.logs[0].displayDetails).toBe(details);
+  });
+
+  it('preserves a standalone serial waiver when there is no creation event to combine', async () => {
+    const loaded = store.loadRecordContext('1');
+    flushContext('1', ['SERIAL_WAIVED']);
+    const { record } = await loaded;
+    expect(record.logs.length).toBe(1);
+    expect(record.logs[0].action).toBe('Série dispensada pelo administrador');
+    expect(record.logs[0].displayDetails).toBe('Detalhes do evento SERIAL_WAIVED');
+  });
+
+  it('keeps pending completion events distinct even after the checklist is finished', async () => {
+    const loaded = store.loadRecordContext('1');
+    flushContext('1', [], { status: 'FINISHED', logs: [
+      { id: 1, action: 'FINISHED_INPUT', actor: 'Volmir Barbacovi', details: 'Checklist finalizado com pendências de tratamento de NOK.' },
+      { id: 2, action: 'FINISHED', actor: 'Volmir Barbacovi', details: 'Todos os problemas do checklist foram tratados.' },
+    ] });
+    const { record } = await loaded;
+    expect(record.logs.map(log => log.action)).toEqual(['Checklist aguardando tratativa', 'Checklist finalizado']);
+    expect(record.logs[0].actor).toBe('Volmir Barbacovi');
+    expect(record.logs[0].displayDetails).toBeUndefined();
+  });
+
+  it('shows finished when input is completed without pending treatments', async () => {
+    const loaded = store.loadRecordContext('1');
+    flushContext('1', [], { status: 'FINISHED', logs: [
+      { id: 1, action: 'FINISHED_INPUT', actor: 'Operador', details: 'Checklist finalizado.' },
+    ] });
+    const { record } = await loaded;
+    expect(record.logs[0].action).toBe('Checklist finalizado');
+  });
+
+  it('shows waiting for treatment when input completion leaves the checklist pending', async () => {
+    const loaded = store.loadRecordContext('1');
+    flushContext('1', [], { status: 'PENDING', logs: [
+      { id: 1, action: 'FINISHED_INPUT', actor: 'Operador', details: 'Checklist finalizado com pendências de tratamento de NOK.' },
+    ] });
+    const { record } = await loaded;
+    expect(record.logs[0].action).toBe('Checklist aguardando tratativa');
+  });
+
   it('normalizes Justificado and human audit messages without discarding details from other modules', async () => {
     const actions = ['CREATED', 'CLAIMED', 'FINISHED', 'PROBLEM_TREATED', 'GENERATED', 'REOPENED', 'DELEGATED', 'TREATMENT_REVERSED', 'CANCELLED', 'SERIAL_PLATE_UPDATED'];
     const loaded = store.loadRecordContext('1'); flushContext('1', actions);

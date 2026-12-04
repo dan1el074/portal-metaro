@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, input, OnInit, Output, signal } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { AvatarComponent, BadgeComponent, BreadcrumbComponent, BreadcrumbItemComponent, BreadcrumbRouterComponent, ColorModeService, ContainerComponent, DropdownComponent, DropdownItemDirective, DropdownMenuDirective, DropdownToggleDirective, HeaderComponent, HeaderNavComponent, HeaderTogglerDirective, IBreadcrumbItem, SidebarToggleDirective } from '@coreui/angular';
+import { NavigationEnd, PRIMARY_OUTLET, Router, RouterLink } from '@angular/router';
+import { AvatarComponent, BadgeComponent, BreadcrumbComponent, BreadcrumbItemComponent, ColorModeService, ContainerComponent, DropdownComponent, DropdownItemDirective, DropdownMenuDirective, DropdownToggleDirective, HeaderComponent, HeaderNavComponent, HeaderTogglerDirective, IBreadcrumbItem, SidebarToggleDirective, ShadowOnScrollDirective } from '@coreui/angular';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { cilBell, cilMenu, cilTask, cilSettings, cilAccountLogout, cilX, cilSun, cilMoon, cilContrast, cilPaperclip, cilCommentBubble, cilTrash } from '@coreui/icons';
@@ -28,7 +28,8 @@ import { LayoutButtonSearchComponent } from './layout-button-search/layout-butto
     NgTemplateOutlet,
     BreadcrumbComponent,
     BreadcrumbItemComponent,
-    BreadcrumbRouterComponent,
+    HeaderComponent,
+    ShadowOnScrollDirective,
     DropdownComponent,
     DropdownToggleDirective,
     AvatarComponent,
@@ -40,7 +41,7 @@ import { LayoutButtonSearchComponent } from './layout-button-search/layout-butto
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class DefaultHeaderComponent extends HeaderComponent implements OnInit {
+export class DefaultHeaderComponent implements OnInit {
   @Input()
   public user!: Me;
   @Output()
@@ -49,7 +50,7 @@ export class DefaultHeaderComponent extends HeaderComponent implements OnInit {
   protected readonly isTestEnvironment = inject(DOCUMENT).location?.hostname != 'portal.metaro.com.br';
   readonly icons = { cilBell, cilMenu, cilTask, cilSettings, cilAccountLogout, cilX, cilPaperclip, cilCommentBubble, cilTrash };
   readonly sidebarId = input('sidebar1');
-  protected readonly checklistBreadcrumbs = signal<IBreadcrumbItem[] | null>(null);
+  protected readonly breadcrumbs = signal<IBreadcrumbItem[]>([]);
   readonly #colorModeService = inject(ColorModeService);
   readonly colorMode = this.#colorModeService.colorMode;
   readonly colorModes = [
@@ -63,12 +64,11 @@ export class DefaultHeaderComponent extends HeaderComponent implements OnInit {
     protected notificationService: NotificationService,
     protected router: Router
   ) {
-    super();
-    this.updateChecklistBreadcrumbs(this.router.url);
+    this.updateBreadcrumbs(this.router.url);
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
       takeUntilDestroyed(),
-    ).subscribe((event) => this.updateChecklistBreadcrumbs(event.urlAfterRedirects));
+    ).subscribe((event) => this.updateBreadcrumbs(event.urlAfterRedirects));
   }
 
   public ngOnInit(): void {
@@ -109,7 +109,7 @@ export class DefaultHeaderComponent extends HeaderComponent implements OnInit {
     this.notificationService.markAllAsViewed().subscribe();
   }
 
-  private updateChecklistBreadcrumbs(rawUrl: string): void {
+  private updateBreadcrumbs(rawUrl: string): void {
     const url = rawUrl.split(/[?#]/, 1)[0].replace(/\/$/, '');
     const memorandoRoot = '/general/memorando';
     if (url === memorandoRoot || url.startsWith(`${memorandoRoot}/`)) {
@@ -121,13 +121,25 @@ export class DefaultHeaderComponent extends HeaderComponent implements OnInit {
       ];
       if (segments[0]) items.push({ label: 'Visualização', url: `${memorandoRoot}/${segments[0]}` });
       if (segments[1] === 'edit') items.push({ label: 'Edição' });
-      this.checklistBreadcrumbs.set(items);
+      this.breadcrumbs.set(items);
       return;
     }
 
     const root = '/qualidade/checklist';
     if (url !== root && !url.startsWith(`${root}/`)) {
-      this.checklistBreadcrumbs.set(null);
+      // Read the snapshot as well as navigation events so direct visits render immediately.
+      const items: IBreadcrumbItem[] = [];
+      let route = this.router.routerState.snapshot.root;
+      let path = '';
+      while (true) {
+        const child = route.children.find(child => child.outlet === PRIMARY_OUTLET);
+        if (!child) break;
+        path += '/' + child.url.map(segment => segment.path).join('/');
+        items.push({ label: child.data['title'] ?? child.title ?? '', url: path });
+        route = child;
+      }
+      this.breadcrumbs.set(items.filter((item, index) =>
+        item.label && ((typeof item.url === 'string' && item.url.endsWith('/')) || index === items.length - 1)));
       return;
     }
 
@@ -148,6 +160,6 @@ export class DefaultHeaderComponent extends HeaderComponent implements OnInit {
       if (segments[1] === 'edit') items.push({ label: 'Editar checklist' });
     }
 
-    this.checklistBreadcrumbs.set(items);
+    this.breadcrumbs.set(items);
   }
 }
