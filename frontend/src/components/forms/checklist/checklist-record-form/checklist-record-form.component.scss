@@ -121,7 +121,7 @@ c-card-body {
 }
 
 thead tr {
-  background: linear-gradient(120deg, #1d2939, #344054);
+  background: linear-gradient(120deg, #1556f0 50%, #0e2b5b 100%);
 }
 
 .table-responsive {
@@ -151,6 +151,22 @@ table {
 
 .last-column {
   width: min(300px, 35%);
+}
+
+.last-column.nok-column {
+  width: clamp(110px, 35%, 300px);
+}
+
+@media (max-width: 700px) {
+  .question-column {
+    // 190px of text plus 12px of padding on each side.
+    --checklist-text-min-width: 214px;
+  }
+
+  .last-column.nok-column {
+    --checklist-text-min-width: 110px;
+    width: 110px;
+  }
 }
 
 th {
@@ -275,17 +291,12 @@ tbody tr:last-child td {
 }
 
 .answer-option input:checked + .answer-checkbox {
-  border-color: var(--cui-body-color);
-  background: var(--cui-body-color);
+  border-color: #1556f0;
+  background: #1556f0;
 }
 
 .answer-option input:checked + .answer-checkbox svg {
   opacity: 1;
-}
-
-:host-context(html[data-coreui-theme='dark']) .answer-option input:checked + .answer-checkbox {
-  border-color: #111;
-  background: #111;
 }
 
 :host-context(html[data-coreui-theme='dark']) .answer-option input:checked + .answer-checkbox svg {
@@ -298,6 +309,7 @@ tbody tr:last-child td {
 }
 
 .nok-col {
+  min-width: 110px;
   max-width: 300px;
   white-space: normal;
   overflow-wrap: anywhere;

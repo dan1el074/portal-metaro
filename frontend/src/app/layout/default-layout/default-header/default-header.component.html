@@ -1,4 +1,4 @@
-<ng-container>
+<c-header position="sticky" [cShadowOnScroll]="'sm'" class="d-print-none p-0 shadow-sm">
   @if (isTestEnvironment) {
     <div class="test-environment-banner">Ambiente de teste</div>
   }
@@ -70,20 +70,16 @@
     <c-header-nav class="mx-0">
       <ng-container *ngTemplateOutlet="userDropdown" />
     </c-header-nav>
+  </c-container>
+</c-header>
 
-  </c-container>
-  <c-container [fluid]="true" class="px-4">
-    @if (checklistBreadcrumbs(); as items) {
-      <c-breadcrumb class="m-0">
-        @for (item of items; track item.label; let last = $last) {
-          <c-breadcrumb-item [active]="last" [url]="item.url">{{ item.label }}</c-breadcrumb-item>
-        }
-      </c-breadcrumb>
-    } @else {
-      <c-breadcrumb-router />
+<c-container [fluid]="true" class="header-breadcrumb px-4 mb-4 d-print-none">
+  <c-breadcrumb class="m-0">
+    @for (item of breadcrumbs(); track $index; let last = $last) {
+      <c-breadcrumb-item [active]="last" [url]="item.url">{{ item.label }}</c-breadcrumb-item>
     }
-  </c-container>
-</ng-container>
+  </c-breadcrumb>
+</c-container>
 
 <ng-template #userDropdown>
   <c-dropdown [popperOptions]="{ placement: 'bottom-start' }" variant="nav-item">
