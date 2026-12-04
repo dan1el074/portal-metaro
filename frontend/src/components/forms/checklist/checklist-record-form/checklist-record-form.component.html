@@ -61,7 +61,7 @@
                 @for (option of section.options; track option) {
                 <col class="option-column" />
                 }
-                <col class="last-column" />
+                <col class="last-column" [class.nok-column]="snapshot.category.integration === 'production'" />
               </colgroup>
               <thead>
                 <tr>
@@ -70,7 +70,7 @@
                   <th scope="col" class="option">{{ option }}</th>
                   }
                   @if (snapshot.category.integration === "production") {
-                  <th scope="col" class="nok-col"><span class="column-title-line">Descrição de não conformidade</span></th>
+                  <th scope="col" class="nok-col"><span class="column-title-line">Descrição NC</span></th>
                   } @else {
                   <th scope="col" class="description-col">Descrição</th>
                   }

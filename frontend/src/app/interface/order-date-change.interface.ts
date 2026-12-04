@@ -2,6 +2,7 @@ export interface OrderDateItem {
   orderId: number;
   orderNumber: number;
   lotNumber: number;
+  description: string;
   quantity: number;
   initialDate: string;
   finalDate: string;

@@ -29,9 +29,8 @@ export class ChecklistCompactColumnsDirective implements AfterViewInit, OnDestro
     let minimumWidth = 0;
     columns.forEach((column, index) => {
       if (!column.matches('.number-column, .option-column, .mark-column')) {
-        // The description can take up to 300px in the fixed table layout.
-        // Reserve that space so the other text column still has at least 125px.
-        minimumWidth += column.matches('.last-column, .item-description-column') ? 300 : 125;
+        const configuredMinimum = parseFloat(getComputedStyle(column).getPropertyValue('--checklist-text-min-width'));
+        minimumWidth += configuredMinimum || (column.matches('.last-column, .item-description-column') ? 300 : 125);
         return;
       }
       let width = 0;
