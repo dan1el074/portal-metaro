@@ -18,11 +18,8 @@
 <div class="wrapper d-flex flex-column min-vh-100">
   <app-default-header
     [user]="user"
-    [cShadowOnScroll]="'sm'"
     (openModal)="toggleSearchModal(true)"
     sidebarId="sidebar1"
-    position="sticky"
-    class="mb-4 d-print-none header header-sticky p-0 shadow-sm"
   />
   <div class="body flex-grow-1">
     <router-outlet />

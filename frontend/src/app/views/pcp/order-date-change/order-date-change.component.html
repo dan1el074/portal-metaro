@@ -44,7 +44,7 @@
                 <thead><tr>
                   <th class="check-column"><input type="checkbox" aria-label="Selecionar todas as ordens"
                     [checked]="allSelected" [indeterminate]="someSelected" [disabled]="updating || saving" (change)="toggleAll($event)"></th>
-                  <th>Nº Ordem</th><th>Quantidade</th><th>Data inicial</th><th>Data final</th>
+                  <th>Nº Ordem</th><th class="description-column">Descrição</th><th>Quantidade</th><th>Data final</th>
                 </tr></thead>
                 <tbody>
                   @for (item of items; track item.orderId; let index = $index) {
@@ -52,8 +52,8 @@
                       <td class="check-column"><input type="checkbox" [attr.aria-label]="'Selecionar ordem ' + item.orderNumber"
                         [checked]="selectedOrderIds.has(item.orderId)" [disabled]="updating || saving" (click)="toggleItem(index, $event)"></td>
                       <td class="order-number">{{ item.orderNumber }}</td>
+                      <td class="description-column">{{ item.description || '-' }}</td>
                       <td class="quantity-column"><span class="quantity-value">{{ item.quantity | number:'1.0-3' }}</span><span class="quantity-unit">un</span></td>
-                      <td>{{ item.initialDate ? (item.initialDate.slice(0, 10) | date:'dd/MM/yyyy') : '-' }}</td>
                       <td>{{ item.finalDate ? (item.finalDate.slice(0, 10) | date:'dd/MM/yyyy') : '-' }}</td>
                     </tr>
                   }

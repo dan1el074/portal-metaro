@@ -111,6 +111,9 @@ export class ChecklistPreviewService {
     });
     const knownProblems = [record, ...record.revisions.map(revision => revision.record)].flatMap(item =>
       Object.values(item.answers ?? {}).flatMap(answer => answer.problems ?? []));
+    const serialWaiver = record.logs.find(log => log.action === 'SERIAL_WAIVED');
+    const creationWithWaiver = serialWaiver && record.logs.find(log => log.action === 'CREATED' && log.actor === serialWaiver.actor);
+    if (creationWithWaiver) record.logs = record.logs.filter(log => log !== serialWaiver);
     record.logs.forEach((log) => {
       const problem = knownProblems.find(item => log.details === `Problema ${item.id} tratado.`
         || log.details === `Tratamento revertido para o problema ${item.id}.`);
@@ -125,9 +128,12 @@ export class ChecklistPreviewService {
           ? `Pedido atualizado pelo PCP: ${orderChange[1].trim()} → ${orderChange[2].trim()}.`
           : this.auditAction(log.action);
         log.displayDetails = undefined;
+      } else if (log.action === 'FINISHED_INPUT' && log.details?.includes('pendências de tratamento de NOK')) {
+        log.action = 'Checklist aguardando tratativa';
       } else {
         log.action = this.auditAction(log.action);
       }
+      if (log === creationWithWaiver) log.displayDetails = serialWaiver?.details;
     });
     Object.values(record.answers ?? {}).forEach((answer) => {
       answer.description ??= '';

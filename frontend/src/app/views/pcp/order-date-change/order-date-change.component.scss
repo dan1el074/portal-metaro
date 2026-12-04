@@ -1,6 +1,23 @@
 @use '../kanban-exclusion/kanban-exclusion.component';
 
-.result-table { min-width: 540px; }
+.result-table {
+  min-width: 540px;
+
+  th, td {
+    padding-inline: clamp(8px, 1.2vw, 15px);
+  }
+
+  th:not(.description-column), td:not(.description-column) {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  .description-column {
+    min-width: 200px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+}
 .result-actions {
   position: sticky;
   bottom: 16px;
