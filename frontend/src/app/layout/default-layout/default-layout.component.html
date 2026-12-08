@@ -1,4 +1,4 @@
-<c-sidebar #sidebar1="cSidebar" class="d-print-none sidebar sidebar-fixed border-end" colorScheme="dark" id="sidebar1" visible >
+<c-sidebar #sidebar1="cSidebar" class="d-print-none sidebar sidebar-fixed border-end" colorScheme="dark" id="sidebar1" visible [attr.inert]="showMiniDock ? '' : null">
   <c-sidebar-header class="border-bottom">
     <c-sidebar-brand role="link" tabindex="0" (click)="goHome()" (keydown.enter)="goHome()">
       <img src="./assets/images/brand/white-logo.svg" height="26" class="sidebar-brand-full" name="brand" />
@@ -15,7 +15,7 @@
   }
 </c-sidebar>
 
-<div class="wrapper d-flex flex-column min-vh-100">
+<div class="wrapper d-flex flex-column min-vh-100" [attr.inert]="showMiniDock ? '' : null">
   <app-default-header
     [user]="user"
     (openModal)="toggleSearchModal(true)"
@@ -36,4 +36,18 @@
 
 @if (showBirthdayConfetti) {
   <div #birthdayConfettiHost class="birthday-confetti" aria-hidden="true"></div>
+}
+
+@defer (when showMiniDock) {
+  @if (showMiniDock) {
+    <app-mini-dock (closed)="showMiniDock = false" />
+  }
+} @loading {
+  @if (showMiniDock) {
+    <div class="mini-dock-loading" role="status">Abrindo a doca… <button (click)="showMiniDock = false">Cancelar</button></div>
+  }
+} @error {
+  @if (showMiniDock) {
+    <div class="mini-dock-loading" role="alert">Não foi possível abrir a doca. Tente recarregar a página. <button (click)="showMiniDock = false">Voltar ao Portal</button></div>
+  }
 }

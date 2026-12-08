@@ -1,6 +1,6 @@
 {
   "name": "portal-metaro",
-  "version": "2.9.4",
+  "version": "2.10.1",
   "config": {
     "theme": "default"
   },
@@ -49,6 +49,7 @@
     "ngx-spinner": "^21.1.0",
     "qrcode": "^1.5.4",
     "rxjs": "~7.8.2",
+    "three": "0.180.0",
     "tslib": "^2.8.1",
     "tus-js-client": "^4.3.1",
     "zone.js": "~0.16.0"
@@ -61,6 +62,7 @@
     "@types/lodash-es": "^4.17.12",
     "@types/node": "^24.13.3",
     "@types/qrcode": "^1.5.5",
+    "@types/three": "0.180.0",
     "istanbul-lib-instrument": "^6.0.3",
     "jasmine-core": "^6.3.0",
     "karma": "^6.4.4",
