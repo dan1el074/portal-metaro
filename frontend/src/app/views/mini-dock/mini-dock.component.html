@@ -1,4 +1,4 @@
-<section class="dock-overlay" [class.ready]="!loading()" [class.leaving]="leaving()" role="dialog" aria-modal="true" aria-label="Mini Doca Metaro" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+<section class="dock-overlay" [class.ready]="!loading()" [class.low-quality]="quality() === 'low'" [class.leaving]="leaving()" role="dialog" aria-modal="true" aria-label="Mini Doca Metaro" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
   <div #viewport class="viewport" aria-label="Fachada Metaro em 3D. Arraste para girar e use a roda do mouse ou dois dedos para aproximar."></div>
   <div class="loading-screen" [class.finished]="!loading()" [attr.aria-hidden]="!loading()" role="status">
     <span class="loading-spinner" aria-hidden="true"></span>
@@ -7,6 +7,17 @@
   <button class="close-button" (click)="close()" aria-label="Fechar Mini Doca" title="Fechar (Esc)" cdkFocusInitial>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
   </button>
+  <details class="quality-panel">
+    <summary>Qualidade: {{ qualityProfiles[quality()].label }}</summary>
+    <div class="quality-options">
+      <label for="dock-quality">Qualidade gráfica</label>
+      <select id="dock-quality" [value]="quality()" (change)="changeQuality($event)" [disabled]="loading() || error() || leaving()">
+        <option value="low">Leve</option><option value="balanced">Equilibrada</option><option value="high">Alta</option>
+      </select>
+      <label class="shadow-option"><input type="checkbox" [checked]="shadows()" (change)="changeShadows($event)" [disabled]="loading() || error() || leaving()"> Sombras</label>
+      <p>{{ quality() === 'low' ? 'Menor resolução. Ideal para aparelhos mais lentos.' : quality() === 'balanced' ? 'Equilíbrio entre definição e desempenho.' : 'Maior definição e sombras mais detalhadas.' }}</p>
+    </div>
+  </details>
   <button class="camera-button" (click)="resetCamera()" [disabled]="loading() || error()" title="Restaurar a vista inicial">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" /><circle cx="12" cy="12" r="4" /></svg>
     Recentralizar câmera
@@ -17,7 +28,7 @@
         <button [class.done]="stage() > $index" [class.current]="stage() === $index" [attr.aria-current]="stage() === $index ? 'step' : null" [attr.aria-label]="'Etapa ' + ($index + 1) + ': ' + step" [title]="step" [disabled]="loading() || busy() || error() || leaving() || $index > stage()" (click)="selectStage($index)">{{ $index + 1 }}</button>
       }
     </nav>
-    @if (stage() < 3) {
+    @if (stage() < steps.length) {
       <button class="primary" (click)="advance()" [disabled]="loading() || busy() || error() || leaving()">
         {{ busy() ? (stage() === 2 ? 'Carregando ' + loaded() + '/3' : 'Em operação…') : steps[stage()] }}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg>
@@ -26,7 +37,7 @@
       <button class="primary" (click)="reset()" title="Pedido expedido. Café liberado!">Mais uma viagem <span aria-hidden="true">↻</span></button>
     }
   </div>
-  <p class="sr-only" aria-live="polite">{{ stage() === 3 ? 'Pedido expedido. Café liberado!' : busy() ? 'Operação em andamento.' : steps[stage()] }}</p>
+  <p class="sr-only" aria-live="polite">{{ stage() === steps.length ? 'Pedido expedido. Café liberado!' : busy() ? 'Operação em andamento.' : steps[stage()] }}</p>
   @if (error()) {
     <div class="scene-message" role="alert"><h2>A doca não pôde abrir</h2><p>Confira se a aceleração gráfica está disponível no navegador e tente abrir novamente.</p><button (click)="close()">Voltar ao Portal</button></div>
   }

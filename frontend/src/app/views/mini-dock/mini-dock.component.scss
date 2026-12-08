@@ -1,4 +1,4 @@
-:host { position: fixed; inset: 0; z-index: 10000; color: #f2f6fa; font-family: inherit; }
+:host { position: fixed; inset: 0; z-index: 10000; color: #f2f6fa; font-family: inherit; -webkit-user-select: none; user-select: none; }
 .dock-overlay { position: absolute; inset: 0; height: 100dvh; overflow: hidden; background: #c5d4df; }
 .dock-overlay.leaving { animation: dock-leave 300ms ease-in both; pointer-events: none; }
 .viewport { position: absolute; inset: 0; touch-action: none; opacity: 0; transition: opacity 320ms ease-out; }
@@ -13,10 +13,19 @@ button:focus-visible { outline: 3px solid #2c74bc; outline-offset: 4px; }
 button:disabled { opacity: .55; cursor: default; }
 svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .close-button { position: absolute; top: max(22px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right)); width: 46px; height: 46px; padding: 12px; }
+.quality-panel { position: absolute; top: max(22px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); width: 225px; background: #122335f5; border: 1px solid #ffffff40; border-radius: 12px; font-size: 12px; }
+.quality-panel summary { cursor: pointer; padding: 13px 15px; }
+.quality-panel summary:focus-visible, .quality-panel select:focus-visible, .quality-panel input:focus-visible { outline: 3px solid #2c74bc; outline-offset: 3px; }
+.quality-options { padding: 0 15px 15px; display: grid; gap: 10px; }
+.quality-options select { width: 100%; color: #f2f6fa; background: #203c56; border: 1px solid #ffffff40; border-radius: 6px; padding: 8px; font: inherit; }
+.shadow-option { display: flex; align-items: center; gap: 8px; }
+.shadow-option input { accent-color: #f4c62f; }
+.quality-options p { margin: 0; color: #bbcad8; line-height: 1.5; font-size: 11px; }
+.low-quality button { backdrop-filter: none; box-shadow: none; }
 .camera-button { position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); }
 .operation-controls { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 16px; }
-.camera-button, .operation-controls { opacity: 0; visibility: hidden; transition: opacity 320ms ease-out; }
-.ready .camera-button, .ready .operation-controls { opacity: 1; visibility: visible; }
+.camera-button, .operation-controls, .quality-panel { opacity: 0; visibility: hidden; transition: opacity 320ms ease-out; }
+.ready .camera-button, .ready .operation-controls, .ready .quality-panel { opacity: 1; visibility: visible; }
 .steps { display: flex; gap: 7px; }
 .steps button { width: 43px; height: 43px; padding: 0; border-radius: 50%; }
 .steps .current { background: #f4c62f; border-color: #ffe28b; color: #152b3e; font-weight: 700; }
@@ -33,8 +42,9 @@ svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; s
 @media (max-width: 700px) {
   .close-button { top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); }
   .camera-button { top: max(14px, env(safe-area-inset-top)); bottom: auto; left: max(14px, env(safe-area-inset-left)); padding: 12px; font-size: 11px; }
+  .quality-panel { top: calc(max(14px, env(safe-area-inset-top)) + 52px); left: max(14px, env(safe-area-inset-left)); width: min(225px, calc(100vw - 80px)); }
   .operation-controls { left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); gap: 10px; justify-content: center; }
   .primary { min-width: 0; flex: 1; max-width: 260px; padding: 13px 12px; font-size: 12px; }
-  .steps { gap: 5px; } .steps button { width: 36px; height: 36px; }
+  .steps { gap: 4px; } .steps button { width: 32px; height: 32px; }
 }
-@media (prefers-reduced-motion: reduce) { .dock-overlay.leaving, .loading-spinner { animation: none; } button, .viewport, .loading-screen, .camera-button, .operation-controls { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .dock-overlay.leaving, .loading-spinner { animation: none; } button, .viewport, .loading-screen, .camera-button, .operation-controls, .quality-panel { transition: none; } }

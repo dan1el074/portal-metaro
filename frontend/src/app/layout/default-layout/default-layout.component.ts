@@ -399,6 +399,13 @@ export class DefaultLayoutComponent implements OnInit, OnDestroy {
 
   protected goHome(): void {
     if (this.brandNavigationTimer) clearTimeout(this.brandNavigationTimer);
+    this.brandNavigationTimer = undefined;
+    if (!this.isHomeRoute()) {
+      this.brandClicks = 0;
+      this.lastBrandClick = 0;
+      this.navigateHome();
+      return;
+    }
     const now = Date.now();
     this.brandClicks = now - this.lastBrandClick < 900 ? this.brandClicks + 1 : 1;
     this.lastBrandClick = now;
@@ -407,14 +414,24 @@ export class DefaultLayoutComponent implements OnInit, OnDestroy {
       this.showMiniDock = true;
       return;
     }
-    // Briefly group repeated activations so the secret also works on mobile,
-    // and discovering it never navigates away from unsaved work.
+    // Keep the sidebar open while grouping repeated activations on Home.
     this.brandNavigationTimer = setTimeout(() => {
+      this.brandNavigationTimer = undefined;
       this.brandClicks = 0;
-      if (window.matchMedia('(max-width: 991px)').matches) {
-        this.sidebarService.toggle({ id: 'sidebar1', visible: false });
-      }
-      void this.router.navigate(['/home']);
+      if (this.isHomeRoute()) this.navigateHome();
     }, 900);
+  }
+
+  private isHomeRoute(): boolean {
+    return this.router.isActive('/home', {
+      paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored'
+    });
+  }
+
+  private navigateHome(): void {
+    if (window.matchMedia('(max-width: 991px)').matches) {
+      this.sidebarService.toggle({ id: 'sidebar1', visible: false });
+    }
+    void this.router.navigate(['/home']);
   }
 }

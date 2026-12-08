@@ -21,6 +21,13 @@
   pointer-events: none;
 }
 
+.mini-dock-trigger, .mini-dock-loading {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.mini-dock-trigger img { -webkit-user-drag: none; }
+
 .mini-dock-loading {
   position: fixed;
   inset: 0;

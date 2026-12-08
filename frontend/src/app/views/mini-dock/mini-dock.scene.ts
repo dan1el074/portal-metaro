@@ -1,9 +1,14 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { batchDockScenery, DOCK_QUALITY, DockGraphicsSettings } from './mini-dock.rendering';
 
-type Tween = { elapsed: number; duration: number; update: (t: number) => void; resolve: () => void };
+type Tween = { elapsed: number; duration: number; update: (t: number) => void; resolve: () => void; easing?: (t: number) => number };
 type SignalColor = 'red' | 'amber' | 'green';
+type TruckDoor = { hinge: T.Group; panels: T.Object3D[]; side: number };
+const PALLET_LOADING_ORDER = [1, 0, 2] as const;
+// Outer wall faces and front pillars define the concrete perimeter.
+const DOCK_FLOOR = { sideMargin: .09, backZ: -8.09, frontZ: .24, recessBackZ: -3, recessHalfWidth: 1.7 } as const;
 
 /** Dimensions are in miniature metres; the middle loading bay is centred at x = 0. */
 export class DockScene {
@@ -12,6 +17,7 @@ export class DockScene {
   private readonly renderer: T.WebGLRenderer;
   private readonly controls!: OrbitControls;
   private readonly observer!: ResizeObserver;
+  private readonly sun!: T.DirectionalLight;
   private readonly ramp = new T.Group();
   private readonly lip = new T.Group();
   private readonly truck = new T.Group();
@@ -20,6 +26,7 @@ export class DockScene {
   private readonly cargo = new T.Group();
   private readonly pallets: T.Group[] = [];
   private readonly truckWheels: T.Group[] = [];
+  private readonly rearDoors: TruckDoor[] = [];
   private readonly forkliftWheels: T.Group[] = [];
   private readonly trafficLights = new Map<SignalColor, T.MeshStandardMaterial>();
   private readonly trailerSkin: T.MeshStandardMaterial[] = [];
@@ -31,16 +38,17 @@ export class DockScene {
   private disposed = false;
   private lastTime = 0;
   private elapsed = 0;
+  private dirty = true;
+  private trailerCutaway = false;
   private contextLost = false;
+  private paused = document.hidden;
   private pointerStart = new T.Vector2();
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly colors = { blue: 0x184584, navy: 0x243e57, metal: 0x59646a, floor: 0xb1b1a7, yellow: 0xfbc400, dark: 0x15191c, wood: 0xb28a58 };
 
-  constructor(private readonly host: HTMLElement, private readonly onPick: (target: string) => void, private readonly onError: () => void = () => {}) {
+  constructor(private readonly host: HTMLElement, private readonly onPick: (target: string) => void, private readonly onError: () => void = () => {}, private graphics: DockGraphicsSettings = { quality: 'balanced', shadows: true }) {
     this.renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
     try {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-      this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = T.PCFSoftShadowMap;
       this.renderer.toneMapping = T.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.1;
@@ -54,15 +62,17 @@ export class DockScene {
       this.controls.maxDistance = 65;
       this.controls.minPolarAngle = .2;
       this.controls.maxPolarAngle = Math.PI / 2.12;
+      this.controls.addEventListener('change', this.onControlsChange);
       this.resetCamera();
       this.scene.add(new T.HemisphereLight(0xe6f1ff, 0x8f8872, 2.8));
       const sun = new T.DirectionalLight(0xfff2de, 3.5);
+      this.sun = sun;
       sun.position.set(-14, 24, 18);
       sun.castShadow = true;
-      sun.shadow.mapSize.set(2048, 2048);
       Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 24, bottom: -24, far: 85 });
       sun.shadow.normalBias = .035;
       this.scene.add(sun);
+      this.setGraphics(graphics);
       const fill = new T.DirectionalLight(0xb1d3f3, 1.1);
       fill.position.set(18, 10, -8);
       this.scene.add(fill);
@@ -78,16 +88,41 @@ export class DockScene {
       this.scene.add(this.ramp, this.truck, this.forklift, this.chock);
       for (let i = 0; i < 3; i++) this.pallets.push(this.buildPallet(i));
       this.reset();
+      batchDockScenery(this.scene, new Set([this.ramp, this.truck, this.forklift, this.chock, ...this.pallets]), new Set(this.trafficLights.values()));
       this.observer = new ResizeObserver(() => this.resize());
       this.observer.observe(host);
       host.addEventListener('pointerdown', this.pointerDown);
       host.addEventListener('pointerup', this.pointerUp);
       this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
       this.resize();
     } catch (error) {
       this.dispose();
       throw error;
     }
+  }
+
+  setGraphics(settings: DockGraphicsSettings): void {
+    if (this.disposed) return;
+    this.graphics = { ...settings };
+    const profile = DOCK_QUALITY[settings.quality];
+    const shadowsChanged = this.renderer.shadowMap.enabled !== settings.shadows;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.pixelRatio));
+    this.renderer.shadowMap.enabled = settings.shadows;
+    this.renderer.shadowMap.needsUpdate = true;
+    if (!settings.shadows || this.sun.shadow.mapSize.x !== profile.shadowSize) {
+      this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
+      this.sun.shadow.mapPass?.dispose(); this.sun.shadow.mapPass = null;
+      this.sun.shadow.mapSize.set(profile.shadowSize, profile.shadowSize);
+    }
+    if (shadowsChanged) this.scene.traverse(object => {
+      if (object instanceof T.Mesh) {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material: T.Material) => material.needsUpdate = true);
+      }
+    });
+    this.setTrailerCutaway(this.trailerCutaway);
+    this.dirty = true;
   }
 
   private box(parent: T.Object3D, w: number, h: number, d: number, color: number, x: number, y: number, z: number, radius = 0): T.Mesh<T.BoxGeometry, T.MeshStandardMaterial> {
@@ -143,23 +178,74 @@ export class DockScene {
     this.renderer.setAnimationLoop(this.frame);
   }
 
+  private yardTexture(): T.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1024;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#bab8ab'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Match the yard's world-space extents: x [-18.9, 11.9], z [-11.9, 15.9].
+    const paint = (x: number, z: number, width: number, length: number, color: string): void => {
+      ctx.fillStyle = color;
+      ctx.fillRect((x - width / 2 + 18.9) / 30.8 * canvas.width,
+        (z - length / 2 + 11.9) / 27.8 * canvas.height,
+        width / 30.8 * canvas.width, length / 27.8 * canvas.height);
+    };
+    for (const x of [-2.04, 2.04]) paint(x, 6.4, .075, 12.5, '#f0cb50');
+    for (let z = 2; z < 13; z += 1.3) paint(8.8, z, .075, .65, '#ece7d7');
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    this.textures.push(texture);
+    return texture;
+  }
+
+  private officeTexture(): T.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1024;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#d5d3c8'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#b1b3ad';
+    const verticalWidth = .022 / 6.8 * canvas.width;
+    ctx.fillRect((canvas.width - verticalWidth) / 2, 0, verticalWidth, canvas.height);
+    const horizontalHeight = .022 / 8.6 * canvas.height;
+    for (const y of [1.2, 2.4, 3.6, 4.8, 6, 7.2]) {
+      ctx.fillRect(0, (1 - y / 8.6) * canvas.height - horizontalHeight / 2, canvas.width, horizontalHeight);
+    }
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    this.textures.push(texture);
+    return texture;
+  }
+
   private buildWarehouse(): void {
     const c = this.colors;
     this.box(this.scene, 31, .45, 28, 0x8d979c, -3.5, -.32, 2);
-    this.box(this.scene, 30.8, .12, 27.8, 0xbab8ab, -3.5, -.04, 2);
+    const yard = this.box(this.scene, 30.8, .12, 27.8, 0xffffff, -3.5, -.04, 2);
+    yard.material.map = this.yardTexture();
+    // Only the upper face uses the painted UVs; slab edges sample bare concrete.
+    const yardUvs = yard.geometry.getAttribute('uv');
+    const yardNormals = yard.geometry.getAttribute('normal');
+    for (let index = 0; index < yardUvs.count; index++) {
+      if (yardNormals.getY(index) < .5) yardUvs.setXY(index, .01, .01);
+    }
+    yardUvs.needsUpdate = true;
     // The office begins at the dock facade (z = 0) and projects into the yard.
     const office = new T.Group();
     office.position.x = -10.5;
+    // Its rear face meets the corrugated facade's outer surface, without overlap.
+    office.position.z = .205;
     office.scale.set(1, .9, 1);
     this.scene.add(office);
-    this.box(office, 6.8, 8.6, 7.5, 0xd5d3c8, 0, 4.3, 3.75);
-    // One vertical joint and multiple horizontal courses of wide panels.
-    for (const y of [1.2, 2.4, 3.6, 4.8, 6, 7.2]) {
-      this.box(office, 6.8, .022, .014, 0xb1b3ad, 0, y, 7.511);
-      this.box(office, .014, .022, 7.5, 0xb1b3ad, 3.411, y, 3.75);
+    const officeBody = this.box(office, 6.8, 8.6, 7.5, 0xffffff, 0, 4.3, 3.75);
+    officeBody.material.map = this.officeTexture();
+    // All four walls share painted panel joints; top and bottom stay unmarked.
+    const officeUvs = officeBody.geometry.getAttribute('uv');
+    const officeNormals = officeBody.geometry.getAttribute('normal');
+    for (let index = 0; index < officeUvs.count; index++) {
+      if (Math.abs(officeNormals.getY(index)) > .5) officeUvs.setXY(index, .01, .01);
     }
-    this.box(office, .022, 8.6, .014, 0xb1b3ad, 0, 4.3, 7.511);
-    this.box(office, .014, 8.6, .022, 0xb1b3ad, 3.411, 4.3, 3.75);
+    officeUvs.needsUpdate = true;
     this.box(office, 7.1, .85, .8, c.blue, 0, 4.2, 7.85);
     for (let x = -3.5; x < 3.5; x += .13) this.box(office, .025, .82, .025, 0x102f64, x, 4.2, 8.27);
     this.box(office, 2, 2.6, .1, 0xf1f0e8, -1.1, 1.3, 7.58);
@@ -169,21 +255,28 @@ export class DockScene {
     this.box(office, 6.6, .18, 7.2, 0xa4a8a2, 0, 8.65, 3.75);
     this.logo(office);
     const rampLength = 11;
-    const wallLeftX = -13.9;
-    const wallRightX = -6.72;
+    const officeLeftX = office.position.x - 3.4 * office.scale.x;
+    const officeRightX = office.position.x + 3.4 * office.scale.x;
+    const officeFrontZ = office.position.z + 7.5 * office.scale.z;
+    const wallLeftX = officeLeftX;
+    const wallRightX = officeRightX;
     const gateLeftX = wallRightX - 3.28;
     const frontWallWidth = gateLeftX - wallLeftX;
-    // Boundary wall beside the first ramp, continuing across the office frontage.
-    this.box(this.scene, .22, 1.05, rampLength, 0xb6b5a8, -6.72, .525, rampLength / 2);
-    this.box(this.scene, .3, .1, rampLength, 0xd3d0c0, -6.72, 1.1, rampLength / 2);
+    // Both courtyard walls end against the office's front corners.
+    const sideWallLength = rampLength - officeFrontZ;
+    const sideWallCenterZ = (rampLength + officeFrontZ) / 2;
+    for (const wallX of [wallLeftX, wallRightX]) {
+      this.box(this.scene, .22, 1.05, sideWallLength, 0xb6b5a8, wallX, .525, sideWallCenterZ);
+      this.box(this.scene, .3, .1, sideWallLength, 0xd3d0c0, wallX, 1.1, sideWallCenterZ);
+      for (let z = officeFrontZ; z < rampLength; z += .2) this.box(this.scene, .025, .58, .025, 0x59666a, wallX, 1.45, z);
+      this.box(this.scene, .035, .035, sideWallLength, 0x59666a, wallX, 1.72, sideWallCenterZ);
+    }
     // Solid frontage on the left, with the vehicle gate on the right.
     this.box(this.scene, frontWallWidth, 1.05, .22, 0xb6b5a8, (wallLeftX + gateLeftX) / 2, .525, rampLength);
     this.box(this.scene, frontWallWidth, .1, .3, 0xd3d0c0, (wallLeftX + gateLeftX) / 2, 1.1, rampLength);
     for (const x of [wallLeftX, gateLeftX, wallRightX]) this.box(this.scene, .26, 1.7, .28, 0xcbc9bc, x, .85, rampLength);
     for (let x = wallLeftX + .15; x < gateLeftX - .15; x += .19) this.box(this.scene, .025, .58, .025, 0x59666a, x, 1.45, rampLength);
-    for (let z = .15; z < rampLength; z += .2) this.box(this.scene, .025, .58, .025, 0x59666a, -6.72, 1.45, z);
     this.box(this.scene, frontWallWidth, .035, .035, 0x59666a, (wallLeftX + gateLeftX) / 2, 1.72, rampLength);
-    this.box(this.scene, .035, .035, rampLength, 0x59666a, -6.72, 1.72, rampLength / 2);
     // Full-height bars share one origin and spacing, avoiding a staggered seam.
     const gate = new T.Group();
     gate.position.set((gateLeftX + wallRightX) / 2, 0, rampLength);
@@ -195,58 +288,59 @@ export class DockScene {
       this.box(gate, .025, 1.66, .025, 0x59666a, x, .89, 0);
     }
     for (const y of [.06, 1.72]) this.box(gate, gateWidth, .035, .035, 0x59666a, 0, y, 0);
-    // Close the left side of the courtyard all the way back to the office.
-    const officeFrontZ = 7.5 * office.scale.z;
-    const leftWallLength = rampLength - officeFrontZ;
-    const leftWallCenterZ = (rampLength + officeFrontZ) / 2;
-    this.box(this.scene, .22, 1.05, leftWallLength, 0xb6b5a8, wallLeftX, .525, leftWallCenterZ);
-    this.box(this.scene, .3, .1, leftWallLength, 0xd3d0c0, wallLeftX, 1.1, leftWallCenterZ);
-    for (let z = officeFrontZ; z < rampLength; z += .2) this.box(this.scene, .025, .58, .025, 0x59666a, wallLeftX, 1.45, z);
-    this.box(this.scene, .035, .035, leftWallLength, 0x59666a, wallLeftX, 1.72, leftWallCenterZ);
-    const officeLeftX = office.position.x - 3.4 * office.scale.x;
-    const returnWidth = officeLeftX - wallLeftX;
-    if (returnWidth > .001) {
-      this.box(this.scene, returnWidth, 1.05, .22, 0xb6b5a8, (wallLeftX + officeLeftX) / 2, .525, officeFrontZ);
-      this.box(this.scene, returnWidth, .1, .3, 0xd3d0c0, (wallLeftX + officeLeftX) / 2, 1.1, officeFrontZ);
-    }
     // Three bays, with the first two doors already open.
-    // Leave an actual recess beneath the moving leveler.
-    for (const x of [-4.35, 4.35]) this.box(this.scene, 5.3, 1.2, 8, c.floor, x, .6, -4);
-    this.box(this.scene, 3.4, 1.2, 5, c.floor, 0, .6, -5.5);
-    this.box(this.scene, 14, 6.7, .18, 0x9da8aa, 0, 4.55, -8);
-    // Roofless interior and shortened side wall expose the pallet animation.
-    this.box(this.scene, .18, 6.7, 2, 0xb4bdbe, 7, 4.55, -7);
-    this.box(this.scene, .18, .45, 6, 0xb4bdbe, 7, 1.425, -3);
-    this.box(this.scene, 14, 2.55, .3, 0xbcc5c5, 0, 6.475, 0);
-    // Offset ridge: the apex sits directly above the first bay.
+    const facadeLeftX = Math.min(-7, officeLeftX);
+    const facadeRightX = 7;
     const firstBayX = -4.6;
+    const firstPillarX = firstBayX - 2.2;
+    const wallEndX = firstPillarX - .16;
+    // Reach the outer wall faces, retaining the recess for the moving leveler.
+    const floorLeftX = facadeLeftX - DOCK_FLOOR.sideMargin;
+    const floorRightX = facadeRightX + DOCK_FLOOR.sideMargin;
+    const floorDepth = DOCK_FLOOR.frontZ - DOCK_FLOOR.backZ;
+    const floorCenterZ = (DOCK_FLOOR.frontZ + DOCK_FLOOR.backZ) / 2;
+    const recessHalfWidth = DOCK_FLOOR.recessHalfWidth;
+    this.box(this.scene, -recessHalfWidth - floorLeftX, 1.2, floorDepth, c.floor, (floorLeftX - recessHalfWidth) / 2, .6, floorCenterZ);
+    this.box(this.scene, floorRightX - recessHalfWidth, 1.2, floorDepth, c.floor, (floorRightX + recessHalfWidth) / 2, .6, floorCenterZ);
+    this.box(this.scene, recessHalfWidth * 2, 1.2, DOCK_FLOOR.recessBackZ - DOCK_FLOOR.backZ, c.floor, 0, .6, (DOCK_FLOOR.recessBackZ + DOCK_FLOOR.backZ) / 2);
+    this.box(this.scene, 14, 6.7, .18, 0x9da8aa, 0, 4.55, -8);
+    this.box(this.scene, -7 - facadeLeftX, .45, .18, 0xb4bdbe, (facadeLeftX - 7) / 2, 1.425, -8);
+    // Roofless interior and shortened side wall expose the pallet animation.
+    for (const sideX of [facadeLeftX, facadeRightX]) {
+      const leftSide = sideX === facadeLeftX;
+      this.box(this.scene, .18, 6.7, 2, 0xb4bdbe, sideX, 4.55, leftSide ? -1 : -7);
+      this.box(this.scene, .18, .45, 6, 0xb4bdbe, sideX, 1.425, leftSide ? -5 : -3);
+    }
+    // Continue the front facade behind the office up to its outer edge.
+    this.box(this.scene, wallEndX - facadeLeftX, 4, .3, 0xbcc5c5, (facadeLeftX + wallEndX) / 2, 3.2, 0);
+    this.box(this.scene, facadeRightX - facadeLeftX, 2.55, .3, 0xbcc5c5, (facadeLeftX + facadeRightX) / 2, 6.475, 0);
+    // Offset ridge: the apex sits directly above the first bay.
     const ridgeHeight = 9.1;
     const eaveHeight = 7.75;
-    const roofSlope = (ridgeHeight - eaveHeight) / (7 - firstBayX);
+    const roofSlope = (ridgeHeight - eaveHeight) / (facadeRightX - firstBayX);
     const roofHeight = (x: number): number => ridgeHeight - Math.abs(x - firstBayX) * roofSlope;
     const gableShape = new T.Shape();
-    gableShape.moveTo(-7, eaveHeight);
-    gableShape.lineTo(-7, roofHeight(-7));
+    gableShape.moveTo(facadeLeftX, eaveHeight);
+    gableShape.lineTo(facadeLeftX, roofHeight(facadeLeftX));
     gableShape.lineTo(firstBayX, ridgeHeight);
-    gableShape.lineTo(7, eaveHeight);
+    gableShape.lineTo(facadeRightX, eaveHeight);
     gableShape.closePath();
     const gable = new T.Mesh(new T.ExtrudeGeometry(gableShape, { depth: .3, bevelEnabled: false }), new T.MeshStandardMaterial({ color: 0xbcc5c5, roughness: .8 }));
     gable.position.z = -.15; gable.castShadow = true; gable.receiveShadow = true;
     this.scene.add(gable);
-    for (let x = -6.9; x <= 6.9; x += .14) {
+    for (let x = facadeLeftX + .1; x <= facadeRightX - .1; x += .14) {
       const top = roofHeight(x);
-      this.box(this.scene, .025, top - 5.2, .05, 0x9da9ae, x, (top + 5.2) / 2, .18);
+      const bottom = x < wallEndX ? 1.2 : 5.2;
+      this.box(this.scene, .025, top - bottom, .05, 0x9da9ae, x, (top + bottom) / 2, .18);
     }
-    for (const x of [-6.8, -2.3, 2.3, 6.8]) this.box(this.scene, .32, 4.2, .48, 0xc3c6bd, x, 3.25, 0);
+    for (const x of [firstPillarX, -2.3, 2.3, 6.8]) this.box(this.scene, .32, 4.2, .48, 0xc3c6bd, x, 3.25, 0);
     this.buildDoor(firstBayX, false); this.buildDoor(0, false); this.buildDoor(4.6, true);
     // Drive-in slope at the first opening, raised docks at the other two.
     const slope = new T.Shape();
-    slope.moveTo(-.05, 0); slope.lineTo(rampLength, 0); slope.lineTo(-.05, 1.2); slope.closePath();
-    const driveIn = new T.Mesh(new T.ExtrudeGeometry(slope, { depth: 3.8, bevelEnabled: false }), new T.MeshStandardMaterial({ color: 0x9fa39c, roughness: .95 }));
+    slope.moveTo(DOCK_FLOOR.frontZ, 0); slope.lineTo(rampLength, 0); slope.lineTo(DOCK_FLOOR.frontZ, 1.2); slope.closePath();
+    const driveIn = new T.Mesh(new T.ExtrudeGeometry(slope, { depth: -2.7 - officeRightX, bevelEnabled: false }), new T.MeshStandardMaterial({ color: 0x9fa39c, roughness: .95 }));
     driveIn.rotation.y = -Math.PI / 2; driveIn.position.set(-2.7, 0, 0); driveIn.receiveShadow = true;
     this.scene.add(driveIn);
-    for (const x of [-2.04, 2.04]) this.box(this.scene, .075, .012, 12.5, 0xf0cb50, x, .035, 6.4);
-    for (let z = 2; z < 13; z += 1.3) this.box(this.scene, .075, .012, .65, 0xece7d7, 8.8, .035, z);
     for (const x of [-1.9, 1.9]) this.box(this.scene, .35, .85, .3, c.dark, x, .8, .4, .04);
     for (let i = 0; i < 4; i++) this.box(this.scene, 1.1, .12, 1.2, c.wood, 3.9, 1.3 + i * .16, -6.5);
     for (const x of [-5.7, 5.7]) {
@@ -287,6 +381,7 @@ export class DockScene {
   }
 
   private setTrafficLight(selected: SignalColor): void {
+    this.dirty = true;
     const colors = { red: 0xf2281c, amber: 0xffad0c, green: 0x21d953 };
     this.trafficLights.forEach((material, color) => {
       material.color.setHex(colors[color]).multiplyScalar(color === selected ? 1 : .15);
@@ -310,6 +405,8 @@ export class DockScene {
 
   private buildLeveler(): void {
     const c = this.colors;
+    // Fit the support into the floor recess, flush with its sides and front.
+    this.box(this.scene, DOCK_FLOOR.recessHalfWidth * 2, .61, DOCK_FLOOR.frontZ - DOCK_FLOOR.recessBackZ, c.floor, 0, .305, (DOCK_FLOOR.frontZ + DOCK_FLOOR.recessBackZ) / 2);
     this.box(this.scene, 3.55, .12, 3.45, 0x252b2d, 0, .67, -1.32);
     for (const x of [-1.68, 1.68]) this.box(this.scene, .12, .2, 3.4, c.yellow, x, .85, -1.3);
     this.box(this.scene, 3.48, .16, .16, c.yellow, 0, .7, .4);
@@ -363,8 +460,14 @@ export class DockScene {
         if (x > 0) this.trailerSkin.push(rib.material);
         this.box(this.truck, .04, .08, .12, 0xe6a22a, x, 1.38, z);
       }
-      this.box(this.truck, .11, 2.8, 1.35, 0xbcc4c4, x * 1.045, 2.65, 1.6);
-      this.box(this.truck, .14, 2.4, .035, c.metal, x * 1.09, 2.65, 1.5);
+    }
+    for (const side of [-1, 1]) {
+      const hinge = new T.Group();
+      hinge.position.set(side * 1.62, 1.24, .9);
+      this.truck.add(hinge);
+      const panel = this.box(hinge, 1.62, 2.8, .08, 0xbcc4c4, -side * .81, 1.4, 0);
+      const lock = this.box(hinge, .055, 2.4, .015, c.metal, -side * .95, 1.4, -.045);
+      this.rearDoors.push({ hinge, panels: [panel, lock], side });
     }
     this.box(this.truck, 2.5, .15, .2, 0x40494e, 0, .6, .85);
     for (const x of [-1.1, 1.1]) this.box(this.truck, .2, .13, .06, 0xb52d26, x, .87, .85);
@@ -403,6 +506,24 @@ export class DockScene {
     this.chock.visible = active; this.setTrafficLight(active ? 'red' : 'green');
   }
 
+  private setRearDoors(open: number): void {
+    for (const { hinge, panels, side } of this.rearDoors) {
+      if (hinge.parent !== this.truck) this.truck.add(hinge);
+      for (const panel of panels) if (panel.parent !== hinge) hinge.attach(panel);
+      // Fold along the outside of the trailer, then close through the rear yard.
+      hinge.rotation.y = -side * Math.PI * 1.5 * open;
+    }
+    this.dirty = true;
+  }
+
+  private fixRearDoorsToTruck(): void {
+    for (const { hinge, panels } of this.rearDoors) {
+      for (const panel of panels) this.truck.attach(panel);
+      hinge.removeFromParent();
+    }
+    this.dirty = true;
+  }
+
   private buildForklift(): void {
     const c = this.colors;
     this.box(this.forklift, 1.2, .65, 1.6, c.yellow, 0, .55, -.2, .08);
@@ -432,21 +553,28 @@ export class DockScene {
     this.camera.position.set(21, 16, 35);
     this.controls.target.set(-3.5, 2.1, -.5);
     this.controls.update();
+    this.dirty = true;
   }
 
   private setTrailerCutaway(enabled: boolean): void {
+    this.trailerCutaway = enabled;
+    const transparent = enabled && this.graphics.quality !== 'low';
     this.trailerSkin.forEach(material => {
-      material.transparent = enabled; material.opacity = enabled ? .12 : 1;
-      material.depthWrite = !enabled; material.needsUpdate = true;
+      material.visible = !enabled || transparent;
+      if (material.transparent !== transparent) material.needsUpdate = true;
+      material.transparent = transparent; material.opacity = transparent ? .12 : 1;
+      material.depthWrite = !transparent;
     });
+    this.dirty = true;
   }
 
   reset(): void {
     this.ramp.rotation.x = 0; this.lip.rotation.x = Math.PI / 2;
+    this.truck.visible = true; this.setRearDoors(1); this.fixRearDoorsToTruck();
     this.truck.position.z = 5.5; this.setChocked(false); this.setTrailerCutaway(false);
     this.forklift.position.set(-3.3, 1.2, -4.6); this.forklift.rotation.y = 0;
     this.pallets.forEach((pallet, i) => {
-      this.scene.add(pallet); pallet.position.set(-3.3 + i * 2.8, 1.2, -2.5); pallet.rotation.set(0, 0, 0);
+      this.scene.add(pallet); pallet.position.set(-3.3 + i * 2.8, 1.2, i === 1 ? -4 : -2.5); pallet.rotation.set(0, 0, 0);
     });
   }
 
@@ -456,6 +584,15 @@ export class DockScene {
     this.reset();
     if (stage >= 1) { this.truck.position.z = 0; this.setChocked(true); }
     if (stage >= 2) { this.lip.rotation.x = 0; this.setTrailerCutaway(true); }
+    if (stage >= 3) {
+      const aisleZ = Math.min(...this.pallets.map(pallet => pallet.position.z)) - this.cargo.position.z - .45;
+      PALLET_LOADING_ORDER.forEach((palletIndex, slot) => {
+        const pallet = this.pallets[palletIndex];
+        this.truck.add(pallet);
+        pallet.position.set(0, 1.23, 4.8 - slot * 1.4 + this.cargo.position.z);
+      });
+      this.forklift.position.set(-3.3, 1.2, aisleZ);
+    }
   }
 
   async perform(stage: number, onLoaded: (count: number) => void): Promise<void> {
@@ -476,31 +613,50 @@ export class DockScene {
       if (!this.disposed) this.setTrailerCutaway(true);
       return;
     }
-    if (stage !== 2 || this.disposed) return;
-    const loadingOrder = [1, 0, 2] as const;
-    for (let i = 0; i < loadingOrder.length; i++) {
-      if (this.disposed) return;
-      const pallet = this.pallets[loadingOrder[i]];
-      await this.moveTo(pallet.position.x, -4.2); await this.turnTo(0); await this.moveTo(pallet.position.x, -3.75);
-      if (this.disposed) return;
-      this.cargo.add(pallet); pallet.position.set(0, 0, 0); pallet.rotation.set(0, 0, 0);
-      await this.moveTo(this.forklift.position.x, -4.2); await this.moveTo(0, -4.2); await this.turnTo(0);
-      await this.moveTo(0, 4.8 - i * 1.4);
-      if (this.disposed) return;
-      const position = pallet.getWorldPosition(new T.Vector3());
-      this.truck.add(pallet); pallet.position.copy(this.truck.worldToLocal(position)); pallet.position.y = 1.23;
-      pallet.rotation.set(0, 0, 0); onLoaded(i + 1);
-      await this.moveTo(0, -4.2, true);
+    if (this.disposed) return;
+    if (stage === 2) {
+      const pickupOffset = this.cargo.position.z;
+      const aisleZ = Math.min(...this.pallets.map(pallet => pallet.position.z)) - pickupOffset - .45;
+      for (let i = 0; i < PALLET_LOADING_ORDER.length; i++) {
+        if (this.disposed) return;
+        const pallet = this.pallets[PALLET_LOADING_ORDER[i]];
+        await this.moveTo(this.forklift.position.x, aisleZ, true);
+        await this.moveTo(pallet.position.x, aisleZ); await this.turnTo(0);
+        await this.moveTo(pallet.position.x, pallet.position.z - pickupOffset);
+        if (this.disposed) return;
+        this.cargo.add(pallet); pallet.position.set(0, 0, 0); pallet.rotation.set(0, 0, 0);
+        await this.moveTo(this.forklift.position.x, aisleZ, true); await this.moveTo(0, aisleZ); await this.turnTo(0);
+        await this.moveTo(0, 4.8 - i * 1.4);
+        if (this.disposed) return;
+        const position = pallet.getWorldPosition(new T.Vector3());
+        this.truck.add(pallet); pallet.position.copy(this.truck.worldToLocal(position)); pallet.position.y = 1.23;
+        pallet.rotation.set(0, 0, 0); onLoaded(i + 1);
+        await this.moveTo(0, aisleZ, true);
+      }
+      await this.moveTo(-3.3, aisleZ); await this.turnTo(0);
+      return;
     }
-    await this.moveTo(-3.3, -4.2); await this.turnTo(0);
+    if (stage !== 3 || this.disposed) return;
     await this.animate(.8, t => this.ramp.rotation.x = -.12 * t);
     await this.animate(.8, t => this.lip.rotation.x = Math.PI / 2 * t);
     await this.animate(.8, t => this.ramp.rotation.x = -.12 * (1 - t));
     if (this.disposed) return;
     this.setTrailerCutaway(false); this.setChocked(false);
-    await this.animate(3.5, t => {
-      this.truck.position.z = t * 32; this.truckWheels.forEach(wheel => wheel.rotation.x = t * 60);
+    // Clear the leveler, stop to close the doors, then accelerate out of sight.
+    await this.animate(1.4, t => {
+      this.truck.position.z = t * 2.5;
+      this.truckWheels.forEach(wheel => wheel.rotation.x = t * 2.5 / .51);
     });
+    if (this.disposed) return;
+    await this.animate(.4, () => {});
+    await this.animate(1.3, t => this.setRearDoors(1 - t));
+    if (this.disposed) return;
+    this.fixRearDoorsToTruck();
+    await this.animate(3.5, t => {
+      this.truck.position.z = 2.5 + t * 29.5;
+      this.truckWheels.forEach(wheel => wheel.rotation.x = this.truck.position.z / .51);
+    }, t => t * t);
+    if (!this.disposed) { this.truck.visible = false; this.dirty = true; }
   }
 
   private async turnTo(angle: number): Promise<void> {
@@ -521,29 +677,37 @@ export class DockScene {
     });
   }
 
-  private animate(duration: number, update: (t: number) => void): Promise<void> {
+  private animate(duration: number, update: (t: number) => void, easing?: (t: number) => number): Promise<void> {
     if (this.disposed) return Promise.resolve();
-    return new Promise(resolve => { this.tween = { elapsed: 0, duration: this.reducedMotion ? .001 : duration, update, resolve }; });
+    return new Promise(resolve => { this.tween = { elapsed: 0, duration: this.reducedMotion ? .001 : duration, update, resolve, easing }; });
   }
 
-  private readonly frame = (time: number): void => {
-    const dt = this.lastTime ? Math.min((time - this.lastTime) / 1000, .05) : 0;
+  private readonly frame = (time: number): void => this.renderFrame(time);
+
+  private renderFrame(time: number): void {
+    const dt = this.lastTime ? Math.min((time - this.lastTime) / 1000, .1) : 0;
     this.lastTime = time;
-    if (document.hidden || this.contextLost) return;
+    if (this.paused || this.contextLost) return;
     this.elapsed += dt;
+    const animating = !!this.tween;
     if (this.tween) {
       const tween = this.tween; tween.elapsed += dt;
-      const t = Math.min(1, tween.elapsed / tween.duration); tween.update(t * t * (3 - 2 * t));
+      const t = Math.min(1, tween.elapsed / tween.duration);
+      tween.update(tween.easing ? tween.easing(t) : t * t * (3 - 2 * t));
       if (t >= 1) { this.tween = undefined; tween.resolve(); }
     }
-    this.beacon.material.emissiveIntensity = this.reducedMotion ? .5 : .4 + Math.max(0, Math.sin(this.elapsed * 5)) * 1.2;
-    this.controls.update(); this.renderer.render(this.scene, this.camera);
-  };
+    const cameraChanged = this.controls.update();
+    if (!this.dirty && !animating && !cameraChanged) return;
+    this.beacon.material.emissiveIntensity = this.reducedMotion || !animating ? .5 : .4 + Math.max(0, Math.sin(this.elapsed * 5)) * 1.2;
+    this.renderer.render(this.scene, this.camera);
+    this.dirty = false;
+  }
 
   private resize(): void {
     const width = Math.max(1, this.host.clientWidth), height = Math.max(1, this.host.clientHeight);
     this.camera.aspect = width / height; this.camera.zoom = Math.min(1.12, Math.max(.45, width / height));
     this.camera.updateProjectionMatrix(); this.renderer.setSize(width, height);
+    this.dirty = true;
   }
 
   private readonly pointerDown = (event: PointerEvent): void => { this.pointerStart.set(event.clientX, event.clientY); };
@@ -563,12 +727,23 @@ export class DockScene {
     event.preventDefault(); this.contextLost = true; this.onError();
   };
 
+  private readonly onVisibilityChange = (): void => {
+    this.paused = document.hidden;
+    this.lastTime = 0; this.dirty = true;
+  };
+
+  private readonly onControlsChange = (): void => this.invalidate();
+
+  private invalidate(): void { this.dirty = true; }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true; this.tween?.resolve(); this.tween = undefined;
-    this.renderer.setAnimationLoop(null); this.observer?.disconnect(); this.controls?.dispose();
+    this.renderer.setAnimationLoop(null); this.observer?.disconnect();
+    this.controls?.removeEventListener('change', this.onControlsChange); this.controls?.dispose();
     this.host.removeEventListener('pointerdown', this.pointerDown); this.host.removeEventListener('pointerup', this.pointerUp);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.scene.traverse((object: T.Object3D) => {
       if (object instanceof T.Mesh) {
         object.geometry.dispose();
@@ -576,6 +751,7 @@ export class DockScene {
         materials.forEach((material: T.Material) => material.dispose());
       }
     });
-    this.textures.forEach(texture => texture.dispose()); this.renderer.dispose(); this.renderer.domElement.remove();
+    this.textures.forEach(texture => texture.dispose()); this.sun?.shadow.dispose();
+    this.renderer.dispose(); this.renderer.domElement.remove();
   }
 }

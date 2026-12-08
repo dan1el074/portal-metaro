@@ -1,8 +1,8 @@
 <c-sidebar #sidebar1="cSidebar" class="d-print-none sidebar sidebar-fixed border-end" colorScheme="dark" id="sidebar1" visible [attr.inert]="showMiniDock ? '' : null">
   <c-sidebar-header class="border-bottom">
-    <c-sidebar-brand role="link" tabindex="0" (click)="goHome()" (keydown.enter)="goHome()">
-      <img src="./assets/images/brand/white-logo.svg" height="26" class="sidebar-brand-full" name="brand" />
-      <img src="./assets/images/brand/white-logo-min.svg" height="26" class="sidebar-brand-narrow" name="signet" />
+    <c-sidebar-brand class="mini-dock-trigger" role="link" tabindex="0" (click)="goHome()" (keydown.enter)="goHome()">
+      <img src="./assets/images/brand/white-logo.svg" height="26" class="sidebar-brand-full" name="brand" draggable="false" />
+      <img src="./assets/images/brand/white-logo-min.svg" height="26" class="sidebar-brand-narrow" name="signet" draggable="false" />
     </c-sidebar-brand>
   </c-sidebar-header>
 
