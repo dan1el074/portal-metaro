@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { DockScene } from './mini-dock.scene';
+import { batchDockScenery } from './mini-dock.rendering';
 
 /** Real scene graph and transforms, with a deterministic clock and no GPU. */
 function fixture() {
@@ -12,8 +13,12 @@ function fixture() {
   const fields = {
     scene, ramp, lip, truck, chock, forklift, cargo, pallets, trafficLights,
     truckWheels: [], forkliftWheels: [], trailerSkin: [], textures: [], disposed: false,
-    colors: { yellow: 0xfbc400, metal: 0x59646a },
-    label: () => {}, checkerPlate: () => new T.Texture(),
+    graphics: { quality: 'balanced', shadows: true },
+    paused: false, contextLost: false, dirty: true, lastTime: 0, elapsed: 0,
+    beacon: { material: { emissiveIntensity: .5 } },
+    controls: { update: () => false }, renderer: { render: jasmine.createSpy('render') },
+    colors: { yellow: 0xfbc400, metal: 0x59646a, wood: 0xb28a58 },
+    label: () => {}, checkerPlate: () => new T.Texture(), yardTexture: () => new T.Texture(),
     animate: async (_duration: number, update: (t: number) => void) => {
       if (Reflect.get(dock, 'disposed')) return;
       for (const t of [0, .5, 1]) {
@@ -33,6 +38,77 @@ function fixture() {
 }
 
 describe('Mini Doca choreography', () => {
+  it('avoids redrawing an idle scene and redraws after resetting its state', () => {
+    const f = fixture();
+    const render = Reflect.get(f.dock, 'renderer').render;
+    const frame = (time: number) => Reflect.get(f.dock, 'renderFrame').call(f.dock, time);
+    frame(100); frame(120); frame(140);
+    expect(render).toHaveBeenCalledTimes(1);
+    f.dock.prepareStage(0); frame(160);
+    expect(render).toHaveBeenCalledTimes(2);
+    // OrbitControls may consume a zoom change inside its DOM event handler.
+    Reflect.get(f.dock, 'invalidate').call(f.dock); frame(180);
+    expect(render).toHaveBeenCalledTimes(3);
+  });
+
+  it('switches quality and shadows during loading without resetting cargo or dock state', () => {
+    const f = fixture(); f.dock.prepareStage(2);
+    const material = new T.MeshStandardMaterial();
+    Reflect.set(f.dock, 'trailerSkin', [material]);
+    const sun = new T.DirectionalLight();
+    const renderer = { setPixelRatio: jasmine.createSpy('setPixelRatio'), shadowMap: { enabled: true, needsUpdate: false } };
+    Reflect.set(f.dock, 'sun', sun); Reflect.set(f.dock, 'renderer', renderer);
+    f.dock.setGraphics({ quality: 'low', shadows: false });
+    expect(renderer.setPixelRatio).toHaveBeenCalledWith(Math.min(window.devicePixelRatio || 1, 1));
+    expect(renderer.shadowMap.enabled).toBeFalse();
+    expect(material.visible).toBeFalse();
+    expect(f.truck.position.z).toBe(0);
+    expect(f.chock.visible).toBeTrue();
+    expect(f.lip.rotation.x).toBe(0);
+    f.dock.setGraphics({ quality: 'high', shadows: true });
+    expect(renderer.shadowMap.enabled).toBeTrue();
+    expect(sun.shadow.mapSize.x).toBe(2048);
+    expect(material.visible).toBeTrue();
+    expect(material.transparent).toBeTrue();
+    expect(material.opacity).toBe(.12);
+    f.dock.prepareStage(1);
+    expect(material.visible).toBeTrue();
+    expect(material.transparent).toBeFalse();
+  });
+
+  it('renders every browser frame in all quality modes while preserving animation timing', () => {
+    for (const quality of ['low', 'balanced', 'high']) {
+      const f = fixture();
+      Reflect.set(f.dock, 'graphics', { quality, shadows: false });
+      const update = jasmine.createSpy('update'), resolve = jasmine.createSpy('resolve');
+      Reflect.set(f.dock, 'tween', { elapsed: 0, duration: 1, update, resolve });
+      for (let time = 1000; time <= 1500; time += 5) Reflect.get(f.dock, 'renderFrame').call(f.dock, time);
+      expect(Reflect.get(f.dock, 'renderer').render.calls.count()).toBe(101);
+      expect(update.calls.mostRecent().args[0]).toBeCloseTo(.5);
+      expect(resolve).not.toHaveBeenCalled();
+    }
+  });
+
+  it('batches the actual scenery while preserving movable groups and traffic signals', () => {
+    const f = fixture();
+    Reflect.set(f.dock, 'logo', () => {});
+    Reflect.set(f.dock, 'colors', { blue: 0x184584, navy: 0x243e57, metal: 0x59646a, floor: 0xb1b1a7, yellow: 0xfbc400, dark: 0x15191c, wood: 0xb28a58 });
+    Reflect.get(f.dock, 'buildWarehouse').call(f.dock);
+    const count = () => { let total = 0; f.scene.traverse(object => { if (object instanceof T.Mesh) total++; }); return total; };
+    const before = count();
+    const sceneBounds = new T.Box3().setFromObject(f.scene);
+    const rampBounds = new T.Box3().setFromObject(f.ramp);
+    batchDockScenery(f.scene, new Set([f.ramp, f.truck, f.chock, ...f.pallets]), new Set(Reflect.get(f.dock, 'trafficLights').values()));
+    expect(count()).toBeLessThan(before / 3);
+    const batchedBounds = new T.Box3().setFromObject(f.scene);
+    expect(batchedBounds.min.distanceTo(sceneBounds.min)).toBeLessThan(.0001);
+    expect(batchedBounds.max.distanceTo(sceneBounds.max)).toBeLessThan(.0001);
+    expect(new T.Box3().setFromObject(f.ramp).equals(rampBounds)).toBeTrue();
+    f.dock.prepareStage(1);
+    expect(f.trafficLights.get('red')!.emissiveIntensity).toBe(2);
+    expect(f.chock.visible).toBeTrue();
+  });
+
   it('waits for the logo and shader compilation before the first render and animation loop', async () => {
     const f = fixture();
     let resolveLogo!: () => void, resolveShaders!: () => void;
@@ -103,6 +179,20 @@ describe('Mini Doca choreography', () => {
     expect(end.z).toBeCloseTo(.92);
     expect(end.y).toBeCloseTo(1.17);
     expect(f.chock.visible).toBeTrue();
+  });
+
+  it('keeps the middle pallet outside the moving leveler throughout its operation', async () => {
+    const f = fixture();
+    f.pallets[1] = Reflect.get(f.dock, 'buildPallet').call(f.dock, 1);
+    f.dock.prepareStage(1);
+    const palletBounds = new T.Box3().setFromObject(f.pallets[1]);
+    Reflect.set(f.dock, 'animate', async (_duration: number, update: (t: number) => void) => {
+      for (let step = 0; step <= 20; step++) {
+        update(step / 20);
+        expect(new T.Box3().setFromObject(f.ramp).intersectsBox(palletBounds)).toBeFalse();
+      }
+    });
+    await f.dock.perform(1, () => {});
   });
 
   it('keeps the truck locked during all transfers and folds the lip before departure', async () => {
