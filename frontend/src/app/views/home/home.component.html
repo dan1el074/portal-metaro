@@ -48,7 +48,7 @@
           }
 
           @if (homeInfo.events.length) {
-            <app-event [event]="homeInfo.events[0]" [canEdit]="canPost" (editTask)="editEvent($event)" (deleteTask)="toggleDeleteEventModal($event, true)" class="card sticky-card"></app-event>
+            <app-event [event]="homeInfo.events[0]" [canEdit]="canPost" (editTask)="editEvent($event)" (deleteTask)="toggleDeleteEventModal($event, true)" class="card sticky-card {{ isTestEnvironment ? 'test-environment' : '' }}"></app-event>
 
             @if (homeInfo.events.length > 1 && canPost) {
               <div class="additional-events" aria-label="Próximos eventos">
@@ -59,7 +59,7 @@
               </div>
             }
           } @else if (homeInfo.event) {
-            <app-event [event]="homeInfo.event" [canEdit]="canPost" (editTask)="editEvent($event)" (deleteTask)="toggleDeleteEventModal($event, true)" class="card sticky-card"></app-event>
+            <app-event [event]="homeInfo.event" [canEdit]="canPost" (editTask)="editEvent($event)" (deleteTask)="toggleDeleteEventModal($event, true)" class="card sticky-card {{ isTestEnvironment ? 'test-environment' : '' }}"></app-event>
           }
         </div>
 

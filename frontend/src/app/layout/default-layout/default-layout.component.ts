@@ -13,6 +13,7 @@ import { getNavigationTools } from '../../shared/navigation-tool';
 import { ChecklistService } from '../../services/checklist.service';
 import { Container, tsParticles } from '@tsparticles/engine';
 import { loadConfettiCannonPreset } from '@tsparticles/preset-confetti-cannon';
+import { MiniDockComponent } from '../../views/mini-dock/mini-dock.component';
 
 let birthdayConfettiPresetLoader: Promise<void> | undefined;
 
@@ -38,13 +39,18 @@ interface BirthdayConfettiStorage {
     DefaultHeaderComponent,
     RouterOutlet,
     LayoutSearchModalComponent,
-    LayoutAlertModalComponent
+    LayoutAlertModalComponent,
+    MiniDockComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DefaultLayoutComponent implements OnInit, OnDestroy {
   @ViewChild('birthdayConfettiHost') private birthdayConfettiHost?: ElementRef<HTMLDivElement>;
   protected showSearchModal = false;
+  protected showMiniDock = false;
+  private brandClicks = 0;
+  private lastBrandClick = 0;
+  private brandNavigationTimer?: ReturnType<typeof setTimeout>;
   protected showAlertModal = false;
   protected showBirthdayConfetti = false;
   public navItems!: Array<INavData>;
@@ -95,6 +101,7 @@ export class DefaultLayoutComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
+    if (this.brandNavigationTimer) clearTimeout(this.brandNavigationTimer);
     if (this.birthdayConfettiTimer) clearTimeout(this.birthdayConfettiTimer);
     if (this.birthdayConfettiCleanupTimer) clearTimeout(this.birthdayConfettiCleanupTimer);
     if (this.birthdayConfettiFrame) cancelAnimationFrame(this.birthdayConfettiFrame);
@@ -391,6 +398,37 @@ export class DefaultLayoutComponent implements OnInit, OnDestroy {
   }
 
   protected goHome(): void {
+    if (this.brandNavigationTimer) clearTimeout(this.brandNavigationTimer);
+    this.brandNavigationTimer = undefined;
+    if (!this.isHomeRoute()) {
+      this.brandClicks = 0;
+      this.lastBrandClick = 0;
+      this.navigateHome();
+      return;
+    }
+    const now = Date.now();
+    this.brandClicks = now - this.lastBrandClick < 900 ? this.brandClicks + 1 : 1;
+    this.lastBrandClick = now;
+    if (this.brandClicks >= 5) {
+      this.brandClicks = 0;
+      this.showMiniDock = true;
+      return;
+    }
+    // Keep the sidebar open while grouping repeated activations on Home.
+    this.brandNavigationTimer = setTimeout(() => {
+      this.brandNavigationTimer = undefined;
+      this.brandClicks = 0;
+      if (this.isHomeRoute()) this.navigateHome();
+    }, 900);
+  }
+
+  private isHomeRoute(): boolean {
+    return this.router.isActive('/home', {
+      paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored'
+    });
+  }
+
+  private navigateHome(): void {
     if (window.matchMedia('(max-width: 991px)').matches) {
       this.sidebarService.toggle({ id: 'sidebar1', visible: false });
     }
