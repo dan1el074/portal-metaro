@@ -18,7 +18,7 @@ function fixture() {
     beacon: { material: { emissiveIntensity: .5 } },
     controls: { update: () => false }, renderer: { render: jasmine.createSpy('render') },
     colors: { yellow: 0xfbc400, metal: 0x59646a, wood: 0xb28a58, floor: 0xb1b1a7 },
-    label: () => {}, checkerPlate: () => new T.Texture(), yardTexture: () => new T.Texture(), officeTexture: () => new T.Texture(),
+    label: () => {}, checkerPlate: () => new T.Texture(), yardTexture: () => new T.Texture(), officeTexture: () => new T.Texture(), rampTexture: () => new T.Texture(),
     animate: async (_duration: number, update: (t: number) => void) => {
       if (Reflect.get(dock, 'disposed')) return;
       for (const t of [0, .5, 1]) {
@@ -181,6 +181,32 @@ describe('Mini Doca choreography', () => {
     expect(f.chock.visible).toBeTrue();
   });
 
+  it('slides the chock into the stationary tyre and withdraws it before departure', async () => {
+    const f = fixture();
+    const animate = Reflect.get(f.dock, 'animate');
+    const positions: number[] = [];
+    Reflect.set(f.dock, 'animate', async (duration: number, update: (t: number) => void, easing?: (t: number) => number) => {
+      await animate(duration, (t: number) => {
+        update(t);
+        if (duration === .65) {
+          positions.push(f.chock.position.x);
+          expect(f.chock.visible).toBeTrue();
+          expect(f.truck.position.z).toBe(0);
+          expect(f.trafficLights.get(positions.length <= 3 ? 'amber' : 'red')!.emissiveIntensity).toBe(2);
+        }
+      }, easing);
+    });
+    await f.dock.perform(0, () => {});
+    expect(positions).toEqual([2.56, 2.11, 1.66]);
+    expect(f.chock.visible).toBeTrue();
+    await f.dock.perform(3, () => {});
+    expect(positions.slice(3)).toEqual([1.66, 2.11, 2.56]);
+    expect(f.chock.visible).toBeFalse();
+    f.dock.prepareStage(1);
+    expect(f.chock.position.x).toBe(1.66);
+    expect(f.chock.visible).toBeTrue();
+  });
+
   it('keeps the middle pallet outside the moving leveler throughout its operation', async () => {
     const f = fixture();
     f.pallets[1] = Reflect.get(f.dock, 'buildPallet').call(f.dock, 1);
@@ -268,6 +294,15 @@ describe('Mini Doca choreography', () => {
     Reflect.set(f.dock, 'animate', async (duration: number, update: (t: number) => void, easing?: (t: number) => number) => {
       for (const t of [0, .25, .5, .75, 1]) {
         update(easing ? easing(t) : t);
+        if ([1.4, .4, 1.3].includes(duration)) {
+          expect(f.trafficLights.get('amber')!.emissiveIntensity).toBe(2);
+          expect(f.trafficLights.get('green')!.emissiveIntensity).toBe(0);
+        }
+        if (duration === 3.5) {
+          const clearedOffice = f.truck.position.z + .9 >= 7.705;
+          expect(f.trafficLights.get('green')!.emissiveIntensity).toBe(clearedOffice ? 2 : 0);
+          expect(f.trafficLights.get('amber')!.emissiveIntensity).toBe(clearedOffice ? 0 : 2);
+        }
         const angle = Math.abs(doors[0].hinge.rotation.y);
         if (angle > .001 && angle < Math.PI * 1.5 - .001) {
           closingPositions.push(f.truck.position.z);
@@ -293,6 +328,8 @@ describe('Mini Doca choreography', () => {
       expect(departurePositions[i] - departurePositions[i - 1]).toBeGreaterThan(departurePositions[i - 1] - departurePositions[i - 2]);
     }
     expect(f.truck.visible).toBeFalse();
+    expect(f.trafficLights.get('green')!.emissiveIntensity).toBe(2);
+    expect(f.trafficLights.get('amber')!.emissiveIntensity).toBe(0);
     f.dock.reset();
     expect(f.truck.visible).toBeTrue();
     expect(doors.every(door => Math.abs(door.hinge.rotation.y) === Math.PI * 1.5)).toBeTrue();

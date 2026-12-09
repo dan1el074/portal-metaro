@@ -9,6 +9,8 @@ type TruckDoor = { hinge: T.Group; panels: T.Object3D[]; side: number };
 const PALLET_LOADING_ORDER = [1, 0, 2] as const;
 // Outer wall faces and front pillars define the concrete perimeter.
 const DOCK_FLOOR = { sideMargin: .09, backZ: -8.09, frontZ: .24, recessBackZ: -3, recessHalfWidth: 1.7 } as const;
+const DOCK_PILLAR_WIDTH = .32;
+const OFFICE = { backZ: .205, depth: 7.5 } as const;
 
 /** Dimensions are in miniature metres; the middle loading bay is centred at x = 0. */
 export class DockScene {
@@ -234,10 +236,10 @@ export class DockScene {
     const office = new T.Group();
     office.position.x = -10.5;
     // Its rear face meets the corrugated facade's outer surface, without overlap.
-    office.position.z = .205;
+    office.position.z = OFFICE.backZ;
     office.scale.set(1, .9, 1);
     this.scene.add(office);
-    const officeBody = this.box(office, 6.8, 8.6, 7.5, 0xffffff, 0, 4.3, 3.75);
+    const officeBody = this.box(office, 6.8, 8.6, OFFICE.depth, 0xffffff, 0, 4.3, OFFICE.depth / 2);
     officeBody.material.map = this.officeTexture();
     // All four walls share painted panel joints; top and bottom stay unmarked.
     const officeUvs = officeBody.geometry.getAttribute('uv');
@@ -257,7 +259,7 @@ export class DockScene {
     const rampLength = 11;
     const officeLeftX = office.position.x - 3.4 * office.scale.x;
     const officeRightX = office.position.x + 3.4 * office.scale.x;
-    const officeFrontZ = office.position.z + 7.5 * office.scale.z;
+    const officeFrontZ = office.position.z + OFFICE.depth * office.scale.z;
     const wallLeftX = officeLeftX;
     const wallRightX = officeRightX;
     const gateLeftX = wallRightX - 3.28;
@@ -333,16 +335,28 @@ export class DockScene {
       const bottom = x < wallEndX ? 1.2 : 5.2;
       this.box(this.scene, .025, top - bottom, .05, 0x9da9ae, x, (top + bottom) / 2, .18);
     }
-    for (const x of [firstPillarX, -2.3, 2.3, 6.8]) this.box(this.scene, .32, 4.2, .48, 0xc3c6bd, x, 3.25, 0);
+    // Start on the slab instead of overlapping its front face below floor level.
+    for (const x of [firstPillarX, -2.3, 2.3, 6.8]) this.box(this.scene, DOCK_PILLAR_WIDTH, 4.15, .48, 0xc3c6bd, x, 3.275, 0);
     this.buildDoor(firstBayX, false); this.buildDoor(0, false); this.buildDoor(4.6, true);
     // Drive-in slope at the first opening, raised docks at the other two.
     const slope = new T.Shape();
     slope.moveTo(DOCK_FLOOR.frontZ, 0); slope.lineTo(rampLength, 0); slope.lineTo(DOCK_FLOOR.frontZ, 1.2); slope.closePath();
-    const driveIn = new T.Mesh(new T.ExtrudeGeometry(slope, { depth: -2.7 - officeRightX, bevelEnabled: false }), new T.MeshStandardMaterial({ color: 0x9fa39c, roughness: .95 }));
+    const rampWidth = -2.7 - officeRightX;
+    const rampRun = rampLength - DOCK_FLOOR.frontZ;
+    const driveIn = new T.Mesh(new T.ExtrudeGeometry(slope, { depth: rampWidth, bevelEnabled: false }), new T.MeshStandardMaterial({ color: 0xffffff, map: this.rampTexture(rampWidth, rampRun), roughness: .95 }));
+    // Paint only the inclined surface; the left edge is the extrusion's far end.
+    const rampPositions = driveIn.geometry.getAttribute('position');
+    const rampNormals = driveIn.geometry.getAttribute('normal');
+    const rampUvs = driveIn.geometry.getAttribute('uv');
+    for (let i = 0; i < rampUvs.count; i++) {
+      if (rampNormals.getY(i) > .5) {
+        rampUvs.setXY(i, 1 - rampPositions.getZ(i) / rampWidth, (rampPositions.getX(i) - DOCK_FLOOR.frontZ) / rampRun);
+      } else rampUvs.setXY(i, .99, .5);
+    }
     driveIn.rotation.y = -Math.PI / 2; driveIn.position.set(-2.7, 0, 0); driveIn.receiveShadow = true;
     this.scene.add(driveIn);
     for (const x of [-1.9, 1.9]) this.box(this.scene, .35, .85, .3, c.dark, x, .8, .4, .04);
-    for (let i = 0; i < 4; i++) this.box(this.scene, 1.1, .12, 1.2, c.wood, 3.9, 1.3 + i * .16, -6.5);
+    for (let i = 0; i < 4; i++) this.box(this.scene, 1.1, .12, 1.2, c.wood, 3.9, 1.3 + i * .16, -7.1);
     for (const x of [-5.7, 5.7]) {
       for (const y of [1.7, 3, 4.3]) this.box(this.scene, 1.5, .1, 1.3, c.blue, x, y, -6.4);
       for (const dx of [-.7, .7]) this.box(this.scene, .07, 3.5, .07, c.metal, x + dx, 2.95, -6.4);
@@ -350,7 +364,6 @@ export class DockScene {
   }
 
   private buildDoor(x: number, closed: boolean): void {
-    const c = this.colors;
     for (const dx of [-1.95, 1.95]) this.box(this.scene, .22, 3.85, .46, 0x101214, x + dx, 3.1, .12);
     this.box(this.scene, 4.12, .28, .46, 0x101214, x, 5.03, .12);
     const gate = new T.Group();
@@ -359,11 +372,28 @@ export class DockScene {
     if (!closed) gate.scale.y = .045;
     this.scene.add(gate);
     if (x !== -4.6) this.buildTrafficLight(x + 2.13, x === 0);
-    if (closed) {
-      this.box(this.scene, 3.6, .16, .6, c.yellow, x, 1.15, .3);
-      // Separate the folded lip from the deck edge to avoid coplanar faces.
-      this.box(this.scene, 3.35, .6, .1, c.yellow, x, .8, .66).material.map = this.checkerPlate();
+  }
+
+  private rampTexture(width: number, length: number): T.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 1024;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#9fa39c'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const bandWidth = DOCK_PILLAR_WIDTH * 2 * 1.2;
+    const bandPixels = bandWidth / width * canvas.width;
+    const longitudinalScale = canvas.height / length;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, bandPixels, canvas.height); ctx.clip();
+    ctx.fillStyle = '#f5f5f0';
+    for (let offset = .6; offset < length; offset += .6) {
+      ctx.fillRect(0, offset * longitudinalScale, bandPixels, .3 * longitudinalScale);
     }
+    ctx.restore();
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    this.textures.push(texture);
+    return texture;
   }
 
   private buildTrafficLight(x: number, active: boolean): void {
@@ -409,8 +439,8 @@ export class DockScene {
     this.box(this.scene, DOCK_FLOOR.recessHalfWidth * 2, .61, DOCK_FLOOR.frontZ - DOCK_FLOOR.recessBackZ, c.floor, 0, .305, (DOCK_FLOOR.frontZ + DOCK_FLOOR.recessBackZ) / 2);
     this.box(this.scene, 3.55, .12, 3.45, 0x252b2d, 0, .67, -1.32);
     for (const x of [-1.68, 1.68]) this.box(this.scene, .12, .2, 3.4, c.yellow, x, .85, -1.3);
-    this.box(this.scene, 3.48, .16, .16, c.yellow, 0, .7, .4);
-    this.label(this.scene, 'METARO', 0, .7, .49, 1.05, .18, '#fbc400');
+    this.box(this.scene, 3.48, .16, .16, c.yellow, 0, .66, .4);
+    this.label(this.scene, 'METARO', 0, .66, .49, 1.05, .18, '#fbc400');
     this.ramp.position.set(0, 1.17, -2.9);
     this.ramp.userData['target'] = 'ramp';
     const deck = this.box(this.ramp, 3.2, .14, 3.2, c.yellow, 0, 0, 1.6);
@@ -498,12 +528,32 @@ export class DockScene {
     mesh.rotation.y = -Math.PI / 2; this.chock.add(mesh);
     this.chock.position.set(1.66, .035, 3.36);
     this.chock.userData['target'] = 'chock';
-    const handle = new T.Mesh(new T.TorusGeometry(.08, .018, 6, 12), new T.MeshStandardMaterial({ color: this.colors.yellow }));
-    handle.position.set(-.17, .17, .59); this.chock.add(handle);
+    // Tall bent handle at the high end, on the outer side away from the tyre.
+    const handlePath = new T.CurvePath<T.Vector3>();
+    handlePath.add(new T.LineCurve3(new T.Vector3(.04, .27, .59), new T.Vector3(.04, 1, .59)));
+    handlePath.add(new T.QuadraticBezierCurve3(new T.Vector3(.04, 1, .59), new T.Vector3(.04, 1.16, .59), new T.Vector3(.2, 1.16, .59)));
+    handlePath.add(new T.LineCurve3(new T.Vector3(.2, 1.16, .59), new T.Vector3(.35, 1.16, .59)));
+    const handle = new T.Mesh(new T.TubeGeometry(handlePath, 20, .018, 6, false), new T.MeshStandardMaterial({ color: this.colors.yellow, roughness: .65 }));
+    handle.castShadow = true; this.chock.add(handle);
+    this.box(this.chock, .09, .12, .08, this.colors.yellow, .005, .27, .59);
   }
 
   private setChocked(active: boolean): void {
+    this.chock.position.set(1.66, .035, 3.36);
     this.chock.visible = active; this.setTrafficLight(active ? 'red' : 'green');
+  }
+
+  private async animateChock(active: boolean): Promise<void> {
+    if (this.disposed) return;
+    const seatedX = 1.66, withdrawnX = 2.56;
+    this.chock.position.set(active ? withdrawnX : seatedX, .035, 3.36);
+    this.chock.visible = true;
+    await this.animate(.65, t => {
+      this.chock.position.x = active
+        ? T.MathUtils.lerp(withdrawnX, seatedX, t)
+        : T.MathUtils.lerp(seatedX, withdrawnX, t);
+    });
+    if (!this.disposed) this.setChocked(active);
   }
 
   private setRearDoors(open: number): void {
@@ -528,15 +578,18 @@ export class DockScene {
     const c = this.colors;
     this.box(this.forklift, 1.2, .65, 1.6, c.yellow, 0, .55, -.2, .08);
     this.box(this.forklift, 1.18, .46, .35, c.navy, 0, .95, -.85, .06);
+    this.box(this.forklift, .4, .1, .4, c.dark, 0, .925, -.2);
     this.box(this.forklift, .56, .16, .55, c.dark, 0, 1.05, -.2);
     this.box(this.forklift, .56, .5, .12, c.dark, 0, 1.35, -.45);
     for (const x of [-.5, .5]) {
       this.box(this.forklift, .07, 1.35, .07, c.dark, x, 1.6, -.65);
-      this.box(this.forklift, .1, 2, .12, c.metal, x, 1.14, .65);
+      this.box(this.forklift, .1, 2.1, .12, c.metal, x, 1.19, .65);
       this.box(this.forklift, .14, .1, 1.15, c.metal, x * .65, .12, 1.18);
+      this.box(this.forklift, .14, .68, .12, c.metal, x * .65, .46, .665);
       this.wheel(this.forklift, x * 1.2, .3, -.65, .3);
       this.wheel(this.forklift, x * 1.2, .32, .48, .32);
     }
+    this.box(this.forklift, 1.1, .22, .14, c.metal, 0, .75, .68);
     this.box(this.forklift, 1.24, .12, 1.65, c.navy, 0, 2.3, -.12);
   }
 
@@ -601,7 +654,7 @@ export class DockScene {
       await this.animate(3.2, t => {
         this.truck.position.z = 5.5 * (1 - t); this.truckWheels.forEach(wheel => wheel.rotation.x = -t * 10);
       });
-      if (!this.disposed) this.setChocked(true);
+      await this.animateChock(true);
       return;
     }
     if (stage === 1) {
@@ -641,7 +694,10 @@ export class DockScene {
     await this.animate(.8, t => this.lip.rotation.x = Math.PI / 2 * t);
     await this.animate(.8, t => this.ramp.rotation.x = -.12 * (1 - t));
     if (this.disposed) return;
-    this.setTrailerCutaway(false); this.setChocked(false);
+    this.setTrailerCutaway(false);
+    await this.animateChock(false);
+    if (this.disposed) return;
+    this.setTrafficLight('amber');
     // Clear the leveler, stop to close the doors, then accelerate out of sight.
     await this.animate(1.4, t => {
       this.truck.position.z = t * 2.5;
@@ -652,8 +708,14 @@ export class DockScene {
     await this.animate(1.3, t => this.setRearDoors(1 - t));
     if (this.disposed) return;
     this.fixRearDoorsToTruck();
+    let clearedOffice = false;
     await this.animate(3.5, t => {
       this.truck.position.z = 2.5 + t * 29.5;
+      // Keep amber until the trailer's rear clears the office/wall junction.
+      if (!clearedOffice && this.truck.position.z + .9 >= OFFICE.backZ + OFFICE.depth) {
+        clearedOffice = true;
+        this.setTrafficLight('green');
+      }
       this.truckWheels.forEach(wheel => wheel.rotation.x = this.truck.position.z / .51);
     }, t => t * t);
     if (!this.disposed) { this.truck.visible = false; this.dirty = true; }
