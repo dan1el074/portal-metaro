@@ -21,6 +21,35 @@
   pointer-events: none;
 }
 
+.mini-dock-trigger, .mini-dock-loading {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.mini-dock-trigger img { -webkit-user-drag: none; }
+
+.mini-dock-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background: #101d28;
+  color: #ecf2f4;
+
+  button {
+    padding: 10px 20px;
+    border: 1px solid #9aadb9;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+  }
+}
+
 :host ::ng-deep .birthday-confetti canvas {
   width: 100% !important;
   height: 100% !important;

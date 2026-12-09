@@ -1,0 +1,50 @@
+:host { position: fixed; inset: 0; z-index: 10000; color: #f2f6fa; font-family: inherit; -webkit-user-select: none; user-select: none; }
+.dock-overlay { position: absolute; inset: 0; height: 100dvh; overflow: hidden; background: #c5d4df; }
+.dock-overlay.leaving { animation: dock-leave 300ms ease-in both; pointer-events: none; }
+.viewport { position: absolute; inset: 0; touch-action: none; opacity: 0; transition: opacity 320ms ease-out; }
+.ready .viewport { opacity: 1; }
+.loading-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #101d28; font-size: 13px; letter-spacing: .03em; transition: opacity 320ms ease-out, visibility 0s 320ms; }
+.loading-screen.finished { opacity: 0; visibility: hidden; pointer-events: none; }
+.loading-spinner { width: 30px; height: 30px; border: 2px solid #ffffff26; border-top-color: #e9bf35; border-radius: 50%; animation: dock-spin 850ms linear infinite; }
+:host ::ng-deep canvas { display: block; width: 100%; height: 100%; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #122335e8; backdrop-filter: blur(12px); color: #f2f6fa; border: 1px solid #ffffff40; border-radius: 12px; padding: 13px 18px; font: inherit; font-size: 13px; cursor: pointer; box-shadow: 0 5px 22px #14283d22; transition: background 160ms, transform 160ms; }
+button:hover:not(:disabled) { background: #254864; transform: translateY(-1px); }
+button:focus-visible { outline: 3px solid #2c74bc; outline-offset: 4px; }
+button:disabled { opacity: .55; cursor: default; }
+svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.close-button { position: absolute; top: max(22px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right)); width: 46px; height: 46px; padding: 12px; }
+.quality-panel { position: absolute; top: max(22px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); width: 225px; background: #122335f5; border: 1px solid #ffffff40; border-radius: 12px; font-size: 12px; }
+.quality-panel summary { cursor: pointer; padding: 13px 15px; }
+.quality-panel summary:focus-visible, .quality-panel select:focus-visible, .quality-panel input:focus-visible { outline: 3px solid #2c74bc; outline-offset: 3px; }
+.quality-options { padding: 0 15px 15px; display: grid; gap: 10px; }
+.quality-options select { width: 100%; color: #f2f6fa; background: #203c56; border: 1px solid #ffffff40; border-radius: 6px; padding: 8px; font: inherit; }
+.shadow-option { display: flex; align-items: center; gap: 8px; }
+.shadow-option input { accent-color: #f4c62f; }
+.quality-options p { margin: 0; color: #bbcad8; line-height: 1.5; font-size: 11px; }
+.low-quality button { backdrop-filter: none; box-shadow: none; }
+.camera-button { position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); }
+.operation-controls { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 16px; }
+.camera-button, .operation-controls, .quality-panel { opacity: 0; visibility: hidden; transition: opacity 320ms ease-out; }
+.ready .camera-button, .ready .operation-controls, .ready .quality-panel { opacity: 1; visibility: visible; }
+.steps { display: flex; gap: 7px; }
+.steps button { width: 43px; height: 43px; padding: 0; border-radius: 50%; }
+.steps .current { background: #f4c62f; border-color: #ffe28b; color: #152b3e; font-weight: 700; }
+.steps .done { color: #a9d4b8; border-color: #98c4a9; }
+.primary { min-width: 225px; justify-content: space-between; font-weight: 600; background: #173e6b; }
+.primary span { font-size: 22px; line-height: 18px; }
+.scene-message { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 30px; background: #14283df5; border: 1px solid #ffffff30; border-radius: 16px; text-align: center; width: min(380px, 90%); }
+.scene-message h2 { font-size: 24px; }
+.scene-message p { font-size: 13px; color: #c8d6e2; }
+.scene-message button { margin-top: 16px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes dock-spin { to { transform: rotate(360deg); } }
+@keyframes dock-leave { from { opacity: 1; } to { opacity: 0; transform: scale(1.025); } }
+@media (max-width: 700px) {
+  .close-button { top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); }
+  .camera-button { top: max(14px, env(safe-area-inset-top)); bottom: auto; left: max(14px, env(safe-area-inset-left)); padding: 12px; font-size: 11px; }
+  .quality-panel { top: calc(max(14px, env(safe-area-inset-top)) + 52px); left: max(14px, env(safe-area-inset-left)); width: min(225px, calc(100vw - 80px)); }
+  .operation-controls { left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); gap: 10px; justify-content: center; }
+  .primary { min-width: 0; flex: 1; max-width: 260px; padding: 13px 12px; font-size: 12px; }
+  .steps { gap: 4px; } .steps button { width: 32px; height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) { .dock-overlay.leaving, .loading-spinner { animation: none; } button, .viewport, .loading-screen, .camera-button, .operation-controls, .quality-panel { transition: none; } }

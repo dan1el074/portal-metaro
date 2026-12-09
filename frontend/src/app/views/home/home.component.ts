@@ -1,5 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { NgxSpinnerService } from 'ngx-spinner';
 import { ToastrService } from '../../services/toast.service';
 import { ButtonDirective, ContainerComponent } from '@coreui/angular';
@@ -60,6 +61,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   protected updateAvailable = false;
   private publishedVersion?: string;
   private versionCheckSubscription?: Subscription;
+  protected readonly isTestEnvironment = inject(DOCUMENT).location?.hostname != 'portal.metaro.com.br';
+
   // carregar mais posts
   private _sentinel!: ElementRef;
   protected loadingMore = false;
