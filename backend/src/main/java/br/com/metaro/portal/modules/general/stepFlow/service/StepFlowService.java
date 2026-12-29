@@ -10,22 +10,14 @@ import br.com.metaro.portal.modules.general.stepFlow.entities.*;
 import br.com.metaro.portal.modules.general.stepFlow.repositories.OrderRepository;
 import br.com.metaro.portal.modules.general.stepFlow.repositories.projections.StatusCountsProjection;
 import br.com.metaro.portal.modules.general.stepFlow.repositories.projections.StepCountProjection;
-import br.com.metaro.portal.modules.quality.checklist.service.ChecklistStepFlowService;
 import br.com.metaro.portal.modules.quality.checklist.dto.ChecklistStepBindingDto;
+import br.com.metaro.portal.modules.quality.checklist.service.ChecklistStepFlowService;
 import br.com.metaro.portal.util.erp.dto.ErpOrderDto;
 import br.com.metaro.portal.util.erp.dto.ErpOrderItemDto;
 import br.com.metaro.portal.util.others.StringUtils;
 import br.com.metaro.portal.util.picture.PictureService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -35,19 +27,32 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StepFlowService {
+
     @Autowired
     private OrderRepository orderRepository;
+
     @Autowired
     private ObjectMapper objectMapper;
+
     @Autowired
     private UserService userService;
+
     @Autowired
     private PictureService pictureService;
+
     @Autowired
     private ChecklistStepFlowService checklistStepFlowService;
+
     @Autowired
     private StepFlowErpOrderService erpOrders;
 
@@ -73,7 +78,13 @@ public class StepFlowService {
                 step.setFinishedBy(null);
             }
             if (step.getStep() == StepType.PCP) {
-                step.getMessages().add(new StepMessage("Pedido reprocessado a partir do ERP. Informações da integração atualizadas e quantidades a produzir zeradas. Pedido retornado à Montagem Final para reconfiguração.", step, actor));
+                step.getMessages().add(
+                    new StepMessage(
+                        "Pedido reprocessado a partir do ERP. Informações da integração atualizadas e quantidades a produzir zeradas. Pedido retornado à Montagem Final para reconfiguração.",
+                        step,
+                        actor
+                    )
+                );
             }
         }
         order.setUpdatedAt(Instant.now());
@@ -114,29 +125,29 @@ public class StepFlowService {
 
             if (onlyStep != null) {
                 entities = orderRepository.searchOnlyStepOrderByEffectiveStatus(
-                        remainingSortPageable,
-                        translated != null ? translated : "",
-                        onlyStep,
-                        OrderStatus.CANCELLED,
-                        direction
+                    remainingSortPageable,
+                    translated != null ? translated : "",
+                    onlyStep,
+                    OrderStatus.CANCELLED,
+                    direction
                 );
                 return entities.map(OrderMinDto::new);
             }
 
             entities = orderRepository.searchOrderByEffectiveStatus(
-                    remainingSortPageable,
-                    translated != null ? translated : "",
-                    direction
+                remainingSortPageable,
+                translated != null ? translated : "",
+                direction
             );
             return entities.map(OrderMinDto::new);
         }
 
         if (onlyStep != null) {
             entities = orderRepository.searchOnlyStep(
-                    pageable,
-                    translated != null ? translated : "",
-                    onlyStep,
-                    OrderStatus.CANCELLED
+                pageable,
+                translated != null ? translated : "",
+                onlyStep,
+                OrderStatus.CANCELLED
             );
             return entities.map(OrderMinDto::new);
         }
@@ -146,21 +157,25 @@ public class StepFlowService {
     }
 
     private Pageable withoutStatusSort(Pageable pageable) {
-        List<Sort.Order> remainingOrders = pageable.getSort().stream()
-                .filter(order -> !order.getProperty().equals("status"))
-                .toList();
+        List<Sort.Order> remainingOrders = pageable
+            .getSort()
+            .stream()
+            .filter(order -> !order.getProperty().equals("status"))
+            .toList();
 
-        Sort remainingSort = remainingOrders.isEmpty()
-                ? Sort.by(Sort.Direction.DESC, "id")
-                : Sort.by(remainingOrders);
+        Sort remainingSort = remainingOrders.isEmpty() ? Sort.by(Sort.Direction.DESC, "id") : Sort.by(remainingOrders);
 
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), remainingSort);
     }
 
     private Pageable withIdDescendingAsLastSort(Pageable pageable) {
-        List<Sort.Order> orders = new ArrayList<>(pageable.getSort().stream()
+        List<Sort.Order> orders = new ArrayList<>(
+            pageable
+                .getSort()
+                .stream()
                 .filter(order -> !order.getProperty().equals("id"))
-                .toList());
+                .toList()
+        );
         orders.add(Sort.Order.desc("id"));
 
         return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(orders));
@@ -168,7 +183,11 @@ public class StepFlowService {
 
     @Transactional(readOnly = true)
     public List<OrderMinDto> listOrdersByCurrentStep(Integer ordinal) {
-        List<Order> entities = orderRepository.findByCurrentStep(StepType.values()[ordinal], StepStatus.ACTIVE, OrderStatus.CANCELLED);
+        List<Order> entities = orderRepository.findByCurrentStep(
+            StepType.values()[ordinal],
+            StepStatus.ACTIVE,
+            OrderStatus.CANCELLED
+        );
         return entities.stream().map(OrderMinDto::new).toList();
     }
 
@@ -180,19 +199,23 @@ public class StepFlowService {
         Integer complete = counts.getCompleteCount() != null ? counts.getCompleteCount().intValue() : 0;
         Integer late = counts.getLateCount() != null ? counts.getLateCount().intValue() : 0;
 
-        Map<StepType, Integer> stepMap = orderRepository.findCountByStep(OrderStatus.IN_PROGRESS).stream().collect(Collectors
-                .toMap(StepCountProjection::getStep, row -> row.getCount().intValue()));
+        Map<StepType, Integer> stepMap = orderRepository
+            .findCountByStep(OrderStatus.IN_PROGRESS)
+            .stream()
+            .collect(Collectors.toMap(StepCountProjection::getStep, row -> row.getCount().intValue()));
 
         List<Integer> stepsCount = Arrays.stream(StepType.values())
-                .map(step -> stepMap.getOrDefault(step, 0))
-                .toList();
+            .map(step -> stepMap.getOrDefault(step, 0))
+            .toList();
 
-        Map<StepType, Integer> lateStepMap = orderRepository.findLateCountByStep().stream().collect(Collectors
-                .toMap(StepCountProjection::getStep, row -> row.getCount().intValue()));
+        Map<StepType, Integer> lateStepMap = orderRepository
+            .findLateCountByStep()
+            .stream()
+            .collect(Collectors.toMap(StepCountProjection::getStep, row -> row.getCount().intValue()));
 
         List<Integer> stepsLateCount = Arrays.stream(StepType.values())
-                .map(step -> lateStepMap.getOrDefault(step, 0))
-                .toList();
+            .map(step -> lateStepMap.getOrDefault(step, 0))
+            .toList();
 
         return new StepFlowInfoDto(total, progress, complete, late, stepsCount, stepsLateCount);
     }
@@ -206,8 +229,10 @@ public class StepFlowService {
     public void create(ErpOrderDto erpOrder, boolean legacy) {
         if (legacy) {
             User user = userService.authenticate();
-            if (!user.hasRole("ROLE_ADMIN")) {
-                throw new ForbiddenException("Somente administradores podem criar um Fluxo de etapas na versão legado.");
+            if (!(user.hasRole("ROLE_ADMIN") || user.hasRole("ROLE_STEP_FLOW_TOOL_ADMIN"))) {
+                throw new ForbiddenException(
+                    "Somente administradores podem criar um Fluxo de etapas na versão legado."
+                );
             }
         }
         Order entity = new Order();
@@ -263,17 +288,37 @@ public class StepFlowService {
     @Transactional
     public OrderDto reopen(Long id) {
         User me = userService.authenticate();
-        if (me.getAuthorities().stream().noneMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"))) {
+        if (
+            me
+                .getAuthorities()
+                .stream()
+                .noneMatch(
+                    authority ->
+                        authority.getAuthority().equals("ROLE_ADMIN") ||
+                        authority.getAuthority().equals("ROLE_STEP_FLOW_TOOL_ADMIN")
+                )
+        ) {
             throw new ForbiddenException("Apenas administradores podem reabrir fluxos de etapas!");
         }
         Order order = checklistStepFlowService.lockForReopening(id);
         if (order.getStatus() != OrderStatus.COMPLETED && order.getStatus() != OrderStatus.CANCELLED) {
             throw new UnprocessableEntityException("Somente fluxos finalizados ou cancelados podem ser reabertos!");
         }
-        OrderStep current = order.getSteps().stream().filter(step -> step.getStep() == order.getCurrentStep())
-                .findFirst().orElseThrow(ResourceNotFoundException::new);
-        current.getMessages().add(new StepMessage("Fluxo de etapas reaberto pelo administrador. Status anterior: "
-                + order.getStatus() + ".", current, me));
+        OrderStep current = order
+            .getSteps()
+            .stream()
+            .filter(step -> step.getStep() == order.getCurrentStep())
+            .findFirst()
+            .orElseThrow(ResourceNotFoundException::new);
+        current
+            .getMessages()
+            .add(
+                new StepMessage(
+                    "Fluxo de etapas reaberto pelo administrador. Status anterior: " + order.getStatus() + ".",
+                    current,
+                    me
+                )
+            );
         current.setStatus(StepStatus.ACTIVE);
         current.setChecklistPending(false);
         current.setFinishedAt(null);
@@ -298,14 +343,20 @@ public class StepFlowService {
         }
 
         StepType type = order.getCurrentStep();
-        OrderStep currentStep = order.getSteps().stream().filter(step -> step.getStep().equals(type))
-                .findFirst().orElseThrow(ResourceNotFoundException::new);
+        OrderStep currentStep = order
+            .getSteps()
+            .stream()
+            .filter(step -> step.getStep().equals(type))
+            .findFirst()
+            .orElseThrow(ResourceNotFoundException::new);
 
         if (type.equals(StepType.FINAL_ASSEMBLY) || type.equals(StepType.SHIPPING)) {
             checkIfHavePictures(order);
         }
 
-        if (order.isChecklistIntegration() && !checklistStepFlowService.isStepRequirementSatisfied(order.getId(), type)) {
+        if (
+            order.isChecklistIntegration() && !checklistStepFlowService.isStepRequirementSatisfied(order.getId(), type)
+        ) {
             currentStep.setChecklistPending(true);
             orderRepository.save(order);
             return;
@@ -327,8 +378,12 @@ public class StepFlowService {
 
         if (!type.equals(StepType.SHIPPING)) {
             StepType nextType = StepType.values()[type.ordinal() + 1];
-            OrderStep nextStep = order.getSteps().stream().filter(step -> step.getStep().equals(nextType))
-                    .findFirst().orElseThrow(ResourceNotFoundException::new);
+            OrderStep nextStep = order
+                .getSteps()
+                .stream()
+                .filter(step -> step.getStep().equals(nextType))
+                .findFirst()
+                .orElseThrow(ResourceNotFoundException::new);
 
             order.setCurrentStep(nextType);
             nextStep.setStatus(StepStatus.ACTIVE);
@@ -343,11 +398,15 @@ public class StepFlowService {
         User me = userService.authenticate();
 
         if (
-            !me.getPosition().getName().equals("Montagem Final")
-            && !me.getPosition().getName().equals("Almoxarifado")
-            && !me.getPosition().getName().equals("Qualidade")
-            && me.getAuthorities().stream().noneMatch(x ->
-                    x.getAuthority().equals("ROLE_ADMIN"))
+            !me.getPosition().getName().equals("Montagem Final") &&
+            !me.getPosition().getName().equals("Almoxarifado") &&
+            !me.getPosition().getName().equals("Qualidade") &&
+            me
+                .getAuthorities()
+                .stream()
+                .noneMatch(
+                    x -> x.getAuthority().equals("ROLE_ADMIN") || x.getAuthority().equals("ROLE_STEP_FLOW_TOOL_ADMIN")
+                )
         ) {
             throw new ForbiddenException("Você não tem permissão para excluir essa imagem!");
         }
@@ -393,7 +452,7 @@ public class StepFlowService {
     private void addAllSteps(Order entity) {
         entity.setSteps(new ArrayList<>());
 
-        for (int i=0; i<5; i++) {
+        for (int i = 0; i < 5; i++) {
             OrderStep step = new OrderStep();
 
             step.setStep(StepType.values()[i]);
@@ -422,11 +481,12 @@ public class StepFlowService {
             throw new UnprocessableEntityException("Não é possível editar um pedido concluído!");
         }
 
-        OrderStep currentStep = order.getSteps()
-                .stream()
-                .filter(step -> step.getStep().equals(order.getCurrentStep()))
-                .findFirst()
-                .orElseThrow(ResourceNotFoundException::new);
+        OrderStep currentStep = order
+            .getSteps()
+            .stream()
+            .filter(step -> step.getStep().equals(order.getCurrentStep()))
+            .findFirst()
+            .orElseThrow(ResourceNotFoundException::new);
 
         if (dto.getComment() != null && !dto.getComment().trim().isEmpty()) {
             currentStep.getMessages().add(new StepMessage(StringUtils.toMarkdown(dto.getComment()), currentStep, me));
@@ -439,17 +499,32 @@ public class StepFlowService {
 
             StepType newStep = StepType.values()[dto.getNewStepId()];
             if (order.getCurrentStep() != newStep) {
-
-                boolean isAdmin = me.getAuthorities().stream().anyMatch(a -> a
-                        .getAuthority().equals("ROLE_ADMIN"));
+                boolean isAdmin = me
+                    .getAuthorities()
+                    .stream()
+                    .anyMatch(
+                        a ->
+                            a.getAuthority().equals("ROLE_ADMIN") ||
+                            a.getAuthority().equals("ROLE_STEP_FLOW_TOOL_ADMIN")
+                    );
 
                 boolean isPcpReturn = order.getCurrentStep() == StepType.PCP && newStep == StepType.FINAL_ASSEMBLY;
                 if (!isAdmin && !isPcpReturn) {
                     throw new ForbiddenException("Apenas administradores podem alterar etapas!");
                 }
 
-                currentStep.getMessages().add(new StepMessage("*Etapa alterada*: %s -> %s".formatted(order.getCurrentStep()
-                        .getDescription(), newStep.getDescription()), currentStep, me));
+                currentStep
+                    .getMessages()
+                    .add(
+                        new StepMessage(
+                            "*Etapa alterada*: %s -> %s".formatted(
+                                order.getCurrentStep().getDescription(),
+                                newStep.getDescription()
+                            ),
+                            currentStep,
+                            me
+                        )
+                    );
 
                 boolean movingForward = newStep.ordinal() > order.getCurrentStep().ordinal();
                 Instant transitionAt = Instant.now();
@@ -502,10 +577,16 @@ public class StepFlowService {
         // verifica se houve alteração
         boolean found = false;
         for (OrderItemInputDto input : dto.getItems()) {
-            OrderItem item = order.getItems().stream().filter(currentItem -> currentItem.getId()
-                    .equals(input.getId())).findFirst().orElseThrow(ResourceNotFoundException::new);
+            OrderItem item = order
+                .getItems()
+                .stream()
+                .filter(currentItem -> currentItem.getId().equals(input.getId()))
+                .findFirst()
+                .orElseThrow(ResourceNotFoundException::new);
 
-            if (input.getProducedQuantity() != null && !input.getProducedQuantity().equals(item.getProducedQuantity())) {
+            if (
+                input.getProducedQuantity() != null && !input.getProducedQuantity().equals(item.getProducedQuantity())
+            ) {
                 found = true;
                 break;
             }
@@ -514,7 +595,10 @@ public class StepFlowService {
 
         // traz todas as ordens desse mesmo código, exceto esse
         List<Order> orders = orderRepository.findByNumber(order.getNumber(), OrderStatus.CANCELLED);
-        orders = orders.stream().filter(o -> !o.getId().equals(order.getId())).toList();
+        orders = orders
+            .stream()
+            .filter(o -> !o.getId().equals(order.getId()))
+            .toList();
 
         List<OrderItem> items = order.getItems();
 
@@ -528,11 +612,14 @@ public class StepFlowService {
                 }
             }
 
-            OrderItemInputDto inputDto = dto.getItems().stream()
-                    .filter(oii -> oii.getId().equals(item.getId()))
-                    .findFirst().orElseThrow(ResourceNotFoundException::new);
+            OrderItemInputDto inputDto = dto
+                .getItems()
+                .stream()
+                .filter(oii -> oii.getId().equals(item.getId()))
+                .findFirst()
+                .orElseThrow(ResourceNotFoundException::new);
 
-            if (inputDto.getProducedQuantity() <= (item.getQuantity() - totalProduced)) {
+            if (inputDto.getProducedQuantity() <= item.getQuantity() - totalProduced) {
                 item.setProducedQuantity(inputDto.getProducedQuantity());
                 continue;
             }
@@ -554,13 +641,21 @@ public class StepFlowService {
             if (measurement.signum() < 0 || measurement.scale() > 2) throw new NumberFormatException();
             return measurement.setScale(2, RoundingMode.UNNECESSARY);
         } catch (NumberFormatException | ArithmeticException exception) {
-            throw new UnprocessableEntityException(fieldName + " deve ser um número maior ou igual a zero, com até 2 casas decimais!");
+            throw new UnprocessableEntityException(
+                fieldName + " deve ser um número maior ou igual a zero, com até 2 casas decimais!"
+            );
         }
     }
 
     private void checkVolumes(Order order, User actor) {
-        boolean isAdmin = actor.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+        boolean isAdmin = actor
+            .getAuthorities()
+            .stream()
+            .anyMatch(
+                authority ->
+                    authority.getAuthority().equals("ROLE_ADMIN") ||
+                    authority.getAuthority().equals("ROLE_STEP_FLOW_TOOL_ADMIN")
+            );
 
         if (!isAdmin && order.getVolumes().isEmpty()) {
             throw new UnprocessableEntityException("Cadastre ao menos um volume antes de avançar!");
@@ -574,14 +669,20 @@ public class StepFlowService {
     }
 
     private boolean canInteract(Order order, User user) {
-        if (user.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) return true;
+        if (
+            user
+                .getAuthorities()
+                .stream()
+                .anyMatch(
+                    a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_STEP_FLOW_TOOL_ADMIN")
+                )
+        ) return true;
 
         String department = user.getPosition() == null ? null : user.getPosition().getName();
         return switch (order.getCurrentStep()) {
-            case FINAL_ASSEMBLY -> "Montagem Final".equals(department)
-                                || "Almoxarifado".equals(department)
-                                || "Qualidade".equals(department);
+            case FINAL_ASSEMBLY -> "Montagem Final".equals(department) ||
+                "Almoxarifado".equals(department) ||
+                "Qualidade".equals(department);
             case PCP -> "PCP".equals(department);
             case FREIGHT -> "Comercial".equals(department);
             case BILLING -> "Financeiro".equals(department);
@@ -592,7 +693,9 @@ public class StepFlowService {
     public List<Long> parseChecklistFlowIds(String value) throws IOException {
         if (value == null) return null;
         List<Long> ids = objectMapper.readValue(value, new TypeReference<>() {});
-        if (ids == null || ids.contains(null)) throw new UnprocessableEntityException("Informe uma lista válida de checklists.");
+        if (ids == null || ids.contains(null)) throw new UnprocessableEntityException(
+            "Informe uma lista válida de checklists."
+        );
         return ids;
     }
 
@@ -615,10 +718,12 @@ public class StepFlowService {
     @Transactional
     public OrderVolumeDto updateVolume(Long orderId, Long volumeId, OrderVolumeInputDto dto) {
         Order order = getOrderForVolumeChange(orderId);
-        OrderVolume volume = order.getVolumes().stream()
-                .filter(current -> current.getId().equals(volumeId))
-                .findFirst()
-                .orElseThrow(ResourceNotFoundException::new);
+        OrderVolume volume = order
+            .getVolumes()
+            .stream()
+            .filter(current -> current.getId().equals(volumeId))
+            .findFirst()
+            .orElseThrow(ResourceNotFoundException::new);
 
         applyVolumeInput(volume, dto);
         orderRepository.save(order);
@@ -637,15 +742,30 @@ public class StepFlowService {
     public OrderItemDto updateItemQuantity(Long orderId, Long itemId, OrderItemQuantityInputDto input) {
         Order order = orderRepository.findLockedById(orderId).orElseThrow(ResourceNotFoundException::new);
         assertFinalAssemblyChangeAllowed(order);
-        OrderItem item = order.getItems().stream().filter(current -> current.getId().equals(itemId))
-                .findFirst().orElseThrow(ResourceNotFoundException::new);
+        OrderItem item = order
+            .getItems()
+            .stream()
+            .filter(current -> current.getId().equals(itemId))
+            .findFirst()
+            .orElseThrow(ResourceNotFoundException::new);
         Integer quantity = input.getProducedQuantity();
         if (quantity == null || quantity < 0 || quantity > item.getQuantity()) {
             throw new UnprocessableEntityException("Informe uma quantidade inteira entre zero e a quantidade do item.");
         }
         OrderInputDto update = new OrderInputDto();
-        update.setItems(order.getItems().stream().map(current -> new OrderItemInputDto(current.getId(),
-                current.getId().equals(itemId) ? quantity : current.getProducedQuantity(), null)).toList());
+        update.setItems(
+            order
+                .getItems()
+                .stream()
+                .map(current ->
+                    new OrderItemInputDto(
+                        current.getId(),
+                        current.getId().equals(itemId) ? quantity : current.getProducedQuantity(),
+                        null
+                    )
+                )
+                .toList()
+        );
         checkQuantity(update, order);
         checklistStepFlowService.assertEquipmentCapacity(order);
         order.setUpdatedAt(Instant.now());
@@ -666,7 +786,9 @@ public class StepFlowService {
             throw new ForbiddenException("Usuário não corresponde ao setor competente!");
         }
         if (!order.getCurrentStep().equals(StepType.FINAL_ASSEMBLY)) {
-            throw new UnprocessableEntityException("Volumes e quantidades só podem ser alterados durante a Montagem Final!");
+            throw new UnprocessableEntityException(
+                "Volumes e quantidades só podem ser alterados durante a Montagem Final!"
+            );
         }
         if (!order.getStatus().equals(OrderStatus.IN_PROGRESS)) {
             throw new UnprocessableEntityException("Não é possível alterar volumes ou quantidades deste pedido!");
@@ -685,11 +807,14 @@ public class StepFlowService {
     }
 
     public void checkIfHavePictures(Order order) {
-        boolean empty = order.getSteps().stream()
-                .filter(s -> s.getStep().equals(order.getCurrentStep()))
-                .findFirst().orElseThrow(ResourceNotFoundException::new)
-                .getPictures()
-                .isEmpty();
+        boolean empty = order
+            .getSteps()
+            .stream()
+            .filter(s -> s.getStep().equals(order.getCurrentStep()))
+            .findFirst()
+            .orElseThrow(ResourceNotFoundException::new)
+            .getPictures()
+            .isEmpty();
 
         if (empty) {
             throw new UnprocessableEntityException("É necessário anexar no mínimo uma imagem!");

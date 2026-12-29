@@ -1,33 +1,5 @@
 package br.com.metaro.portal.modules.general.stepFlow.service;
 
-import br.com.metaro.portal.modules.general.stepFlow.dto.OrderDto;
-import br.com.metaro.portal.modules.general.stepFlow.dto.OrderInputDto;
-import br.com.metaro.portal.modules.general.stepFlow.dto.OrderMinDto;
-import br.com.metaro.portal.modules.general.stepFlow.dto.OrderVolumeInputDto;
-import br.com.metaro.portal.core.entities.Position;
-import br.com.metaro.portal.core.services.exceptions.ForbiddenException;
-import br.com.metaro.portal.core.entities.Role;
-import br.com.metaro.portal.core.entities.User;
-import br.com.metaro.portal.core.services.UserService;
-import br.com.metaro.portal.core.services.exceptions.UnprocessableEntityException;
-import br.com.metaro.portal.modules.general.stepFlow.entities.*;
-import br.com.metaro.portal.modules.general.stepFlow.repositories.OrderRepository;
-import br.com.metaro.portal.util.erp.dto.ErpOrderDto;
-import br.com.metaro.portal.modules.quality.checklist.service.ChecklistStepFlowService;
-import br.com.metaro.portal.util.picture.Picture;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.test.util.ReflectionTestUtils;
-
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,6 +8,35 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import br.com.metaro.portal.core.entities.Position;
+import br.com.metaro.portal.core.entities.Role;
+import br.com.metaro.portal.core.entities.User;
+import br.com.metaro.portal.core.services.UserService;
+import br.com.metaro.portal.core.services.exceptions.ForbiddenException;
+import br.com.metaro.portal.core.services.exceptions.UnprocessableEntityException;
+import br.com.metaro.portal.modules.general.stepFlow.dto.OrderDto;
+import br.com.metaro.portal.modules.general.stepFlow.dto.OrderInputDto;
+import br.com.metaro.portal.modules.general.stepFlow.dto.OrderMinDto;
+import br.com.metaro.portal.modules.general.stepFlow.dto.OrderVolumeInputDto;
+import br.com.metaro.portal.modules.general.stepFlow.entities.*;
+import br.com.metaro.portal.modules.general.stepFlow.repositories.OrderRepository;
+import br.com.metaro.portal.modules.quality.checklist.service.ChecklistStepFlowService;
+import br.com.metaro.portal.util.erp.dto.ErpOrderDto;
+import br.com.metaro.portal.util.picture.Picture;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class StepFlowServiceTests {
 
@@ -52,8 +53,9 @@ class StepFlowServiceTests {
         assertThat(new OrderMinDto(order).getStatus()).isEqualTo("Atrasado");
     }
 
-    @Test
-    void reopensClosedFlowsInTheirCurrentStage() {
+    @ParameterizedTest
+    @ValueSource(strings = { "ROLE_ADMIN", "ROLE_STEP_FLOW_TOOL_ADMIN" })
+    void reopensClosedFlowsInTheirCurrentStage(String authority) {
         for (OrderStatus status : List.of(OrderStatus.COMPLETED, OrderStatus.CANCELLED)) {
             Order order = finalAssemblyOrder();
             order.setNumber(900);
@@ -62,7 +64,9 @@ class StepFlowServiceTests {
             OrderRepository repository = mock(OrderRepository.class);
             UserService users = mock(UserService.class);
             User admin = new User();
-            Role role = new Role(); role.setAuthority("ROLE_ADMIN"); admin.addRole(role);
+            Role role = new Role();
+            role.setAuthority(authority);
+            admin.addRole(role);
             when(users.authenticate()).thenReturn(admin);
             ChecklistStepFlowService checklists = mock(ChecklistStepFlowService.class);
             when(checklists.lockForReopening(1L)).thenReturn(order);
@@ -126,20 +130,14 @@ class StepFlowServiceTests {
         OrderRepository orderRepository = mock(OrderRepository.class);
         StepFlowService service = new StepFlowService();
         ReflectionTestUtils.setField(service, "orderRepository", orderRepository);
-        when(orderRepository.searchOrderByEffectiveStatus(any(Pageable.class), eq(""), eq(1)))
-                .thenReturn(Page.empty());
+        when(orderRepository.searchOrderByEffectiveStatus(any(Pageable.class), eq(""), eq(1))).thenReturn(Page.empty());
 
-        service.listOrders(
-                PageRequest.of(0, 30, Sort.by(Sort.Direction.ASC, "status")),
-                null,
-                null
-        );
+        service.listOrders(PageRequest.of(0, 30, Sort.by(Sort.Direction.ASC, "status")), null, null);
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(orderRepository).searchOrderByEffectiveStatus(pageableCaptor.capture(), eq(""), eq(1));
         assertThat(pageableCaptor.getValue().getSort().getOrderFor("status")).isNull();
-        assertThat(pageableCaptor.getValue().getSort().toList())
-                .containsExactly(Sort.Order.desc("id"));
+        assertThat(pageableCaptor.getValue().getSort().toList()).containsExactly(Sort.Order.desc("id"));
     }
 
     @Test
@@ -150,17 +148,16 @@ class StepFlowServiceTests {
         when(orderRepository.search(any(Pageable.class), eq(""))).thenReturn(Page.empty());
 
         service.listOrders(
-                PageRequest.of(0, 30, Sort.by(Sort.Direction.ASC, "client")
-                        .and(Sort.by(Sort.Direction.ASC, "id"))),
-                null,
-                null
+            PageRequest.of(0, 30, Sort.by(Sort.Direction.ASC, "client").and(Sort.by(Sort.Direction.ASC, "id"))),
+            null,
+            null
         );
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(orderRepository).search(pageableCaptor.capture(), eq(""));
         assertThat(pageableCaptor.getValue().getSort().toList()).containsExactly(
-                Sort.Order.asc("client"),
-                Sort.Order.desc("id")
+            Sort.Order.asc("client"),
+            Sort.Order.desc("id")
         );
     }
 
@@ -169,26 +166,18 @@ class StepFlowServiceTests {
         OrderRepository orderRepository = mock(OrderRepository.class);
         StepFlowService service = new StepFlowService();
         ReflectionTestUtils.setField(service, "orderRepository", orderRepository);
-        when(orderRepository.searchOnlyStepOrderByEffectiveStatus(
-                any(Pageable.class),
-                eq(""),
-                eq("PCP"),
-                any(),
-                eq(-1)
-        )).thenReturn(Page.empty());
+        when(
+            orderRepository.searchOnlyStepOrderByEffectiveStatus(any(Pageable.class), eq(""), eq("PCP"), any(), eq(-1))
+        ).thenReturn(Page.empty());
 
-        service.listOrders(
-                PageRequest.of(0, 30, Sort.by(Sort.Direction.DESC, "status")),
-                null,
-                "PCP"
-        );
+        service.listOrders(PageRequest.of(0, 30, Sort.by(Sort.Direction.DESC, "status")), null, "PCP");
 
         verify(orderRepository).searchOnlyStepOrderByEffectiveStatus(
-                any(Pageable.class),
-                eq(""),
-                eq("PCP"),
-                any(),
-                eq(-1)
+            any(Pageable.class),
+            eq(""),
+            eq("PCP"),
+            any(),
+            eq(-1)
         );
     }
 
@@ -203,8 +192,8 @@ class StepFlowServiceTests {
         when(userService.authenticate()).thenReturn(operatorFrom("Montagem Final"));
 
         assertThatThrownBy(() -> service.goToNextStep(1L))
-                .isInstanceOf(UnprocessableEntityException.class)
-                .hasMessage("Cadastre ao menos um volume antes de avançar!");
+            .isInstanceOf(UnprocessableEntityException.class)
+            .hasMessage("Cadastre ao menos um volume antes de avançar!");
     }
 
     @Test
@@ -372,8 +361,9 @@ class StepFlowServiceTests {
                 OrderInputDto input = new OrderInputDto();
                 input.setNewStepId(target.ordinal());
 
-                assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order))
-                        .isInstanceOf(ForbiddenException.class);
+                assertThatThrownBy(() ->
+                    ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order)
+                ).isInstanceOf(ForbiddenException.class);
                 assertThat(order.getCurrentStep()).isEqualTo(source);
             }
         }
@@ -388,13 +378,15 @@ class StepFlowServiceTests {
         OrderInputDto input = new OrderInputDto();
         input.setNewStepId(StepType.FINAL_ASSEMBLY.ordinal());
         when(userService.authenticate()).thenReturn(operatorFrom("Montagem Final"));
-        assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order))
-                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() ->
+            ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order)
+        ).isInstanceOf(ForbiddenException.class);
         when(userService.authenticate()).thenReturn(operatorFrom("PCP"));
         for (OrderStatus status : List.of(OrderStatus.CANCELLED, OrderStatus.COMPLETED)) {
             order.setStatus(status);
-            assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order))
-                    .isInstanceOf(UnprocessableEntityException.class);
+            assertThatThrownBy(() ->
+                ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order)
+            ).isInstanceOf(UnprocessableEntityException.class);
         }
         assertThat(order.getCurrentStep()).isEqualTo(StepType.PCP);
     }
@@ -405,11 +397,14 @@ class StepFlowServiceTests {
         when(users.authenticate()).thenReturn(operatorFrom("Qualidade"));
         StepFlowService service = serviceWith(mock(OrderRepository.class), users);
         Order order = orderWithAllSteps(Instant.now());
-        OrderInputDto input = new OrderInputDto(); input.setComment("Conferido pela Qualidade.");
+        OrderInputDto input = new OrderInputDto();
+        input.setComment("Conferido pela Qualidade.");
         ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order);
         assertThat(order.getSteps().getFirst().getMessages()).hasSize(1);
         order.setCurrentStep(StepType.PCP);
-        assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() ->
+            ReflectionTestUtils.invokeMethod(service, "rulesForUpdate", input, order)
+        ).isInstanceOf(ForbiddenException.class);
     }
 
     @Test
@@ -429,8 +424,12 @@ class StepFlowServiceTests {
             order.setStatus(status);
             assertThatThrownBy(() -> service.reprocess(1L)).isInstanceOf(UnprocessableEntityException.class);
         }
-        order.setStatus(OrderStatus.IN_PROGRESS); order.setCurrentStep(StepType.FINAL_ASSEMBLY);
-        User admin = new User(); Role role = new Role(); role.setAuthority("ROLE_ADMIN"); admin.addRole(role);
+        order.setStatus(OrderStatus.IN_PROGRESS);
+        order.setCurrentStep(StepType.FINAL_ASSEMBLY);
+        User admin = new User();
+        Role role = new Role();
+        role.setAuthority("ROLE_ADMIN");
+        admin.addRole(role);
         when(users.authenticate()).thenReturn(admin);
         assertThatThrownBy(() -> service.reprocess(1L)).isInstanceOf(UnprocessableEntityException.class);
         verifyNoInteractions(erp);
@@ -496,18 +495,6 @@ class StepFlowServiceTests {
     }
 
     private ErpOrderDto erpOrder(int number) {
-        return new ErpOrderDto(
-                number,
-                "Cliente",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                100.0,
-                0.0,
-                100.0
-        );
+        return new ErpOrderDto(number, "Cliente", null, null, null, null, null, null, 100.0, 0.0, 100.0);
     }
 }

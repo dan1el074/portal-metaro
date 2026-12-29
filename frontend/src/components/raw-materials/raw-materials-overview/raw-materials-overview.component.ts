@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ButtonDirective, CardBodyComponent, CardComponent } from '@coreui/angular';
+import { ButtonDirective, CardComponent, CollapseDirective } from '@coreui/angular';
 import {
   RawMaterialCategory,
   RawMaterialStockStatus,
@@ -12,12 +12,14 @@ import {
 
 @Component({
   selector: 'app-raw-materials-overview',
-  imports: [CommonModule, FormsModule, CardComponent, CardBodyComponent, ButtonDirective],
+  imports: [CommonModule, FormsModule, ButtonDirective, CardComponent, CollapseDirective],
   templateUrl: './raw-materials-overview.component.html',
   styleUrl: './raw-materials-overview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RawMaterialsOverviewComponent {
+  protected readonly categoriesExpanded = signal(false);
+  protected readonly accessExpanded = signal(false);
   @Input({ required: true }) currentView!: RawMaterialView;
   @Input({ required: true }) summary!: RawMaterialSummary;
   @Input({ required: true }) categories: RawMaterialCategory[] = [];
@@ -35,10 +37,12 @@ export class RawMaterialsOverviewComponent {
 
   protected categoryNames(user: RawMaterialUserAccess): string {
     if (user.categoryIds.length === this.categories.length) return 'Acesso a todas as categorias';
-    return this.categories
-      .filter(category => user.categoryIds.includes(category.id))
-      .map(category => category.name)
-      .join(', ') || 'Sem categorias';
+    return (
+      this.categories
+        .filter(category => user.categoryIds.includes(category.id))
+        .map(category => category.name)
+        .join(', ') || 'Sem categorias'
+    );
   }
 
   protected useDefaultAvatar(event: Event): void {
