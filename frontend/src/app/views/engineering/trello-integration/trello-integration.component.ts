@@ -1,11 +1,28 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit, ViewChild, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ButtonDirective, CardBodyComponent, CardComponent, ContainerComponent, DropdownComponent, DropdownItemDirective, DropdownItemPlainDirective, DropdownMenuDirective, DropdownToggleDirective, FormControlDirective } from '@coreui/angular';
+import {
+  ButtonDirective,
+  CardBodyComponent,
+  CardComponent,
+  CollapseDirective,
+  ContainerComponent,
+  DropdownComponent,
+  DropdownItemDirective,
+  DropdownItemPlainDirective,
+  DropdownMenuDirective,
+  DropdownToggleDirective,
+  FormControlDirective,
+} from '@coreui/angular';
 import { finalize } from 'rxjs';
 import { TrelloIntegrationOffcanvasComponent } from '../../../../components/offcanvas/trello-integration-offcanvas/trello-integration-offcanvas.component';
 import { TrelloIntegrationTableComponent } from '../../../../components/table/trello-integration-table/trello-integration-table.component';
-import { TrelloIntegrationRecord, TrelloIntegrationSettings, TrelloIntegrationSummary, TrelloIntegrationView } from '../../../interface/trello-integration.interface';
+import {
+  TrelloIntegrationRecord,
+  TrelloIntegrationSettings,
+  TrelloIntegrationSummary,
+  TrelloIntegrationView,
+} from '../../../interface/trello-integration.interface';
 import { ToastOptions, ToastrService } from '../../../services/toast.service';
 import { ErrorService } from '../../../services/error.service';
 import { TrelloIntegrationService } from '../../../services/trello-integration.service';
@@ -19,6 +36,7 @@ import { UserService } from '../../../services/user.service';
     ContainerComponent,
     CardComponent,
     CardBodyComponent,
+    CollapseDirective,
     ButtonDirective,
     DropdownComponent,
     DropdownItemDirective,
@@ -34,6 +52,8 @@ import { UserService } from '../../../services/user.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TrelloIntegrationComponent implements OnInit {
+  protected readonly retentionExpanded = signal(false);
+  protected readonly recipientsExpanded = signal(false);
   @ViewChild('recordOffcanvas') private recordOffcanvas!: TrelloIntegrationOffcanvasComponent;
 
   protected currentView: TrelloIntegrationView = 'operator';
@@ -88,20 +108,22 @@ export class TrelloIntegrationComponent implements OnInit {
     if (this.consultingErp) return;
 
     this.consultingErp = true;
-    this.trelloIntegrationService.consultErp().pipe(finalize(() => {
-      this.consultingErp = false;
-      this.cdr.detectChanges();
-    })).subscribe({
-      next: result => {
-        this.loadData();
-        const details = [
-          `importados: ${result.imported}`,
-          `programados: ${result.scheduled}`
-        ].join('<br>');
-        this.toasterService.success(details, 'Consulta concluída!', { enableHtml: true });
-      },
-      error: error => this.errorService.showError(error),
-    });
+    this.trelloIntegrationService
+      .consultErp()
+      .pipe(
+        finalize(() => {
+          this.consultingErp = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: result => {
+          this.loadData();
+          const details = [`importados: ${result.imported}`, `programados: ${result.scheduled}`].join('<br>');
+          this.toasterService.success(details, 'Consulta concluída!', { enableHtml: true });
+        },
+        error: error => this.errorService.showError(error),
+      });
   }
 
   protected refreshData(): void {
@@ -116,8 +138,12 @@ export class TrelloIntegrationComponent implements OnInit {
     const ccEmail = this.settings.ccEmail.trim();
 
     if (
-      !Number.isFinite(retentionDays) || retentionDays < 1 || retentionDays > 3650 ||
-      !Number.isFinite(erpLookbackDays) || erpLookbackDays < 1 || erpLookbackDays > 3650 ||
+      !Number.isFinite(retentionDays) ||
+      retentionDays < 1 ||
+      retentionDays > 3650 ||
+      !Number.isFinite(erpLookbackDays) ||
+      erpLookbackDays < 1 ||
+      erpLookbackDays > 3650 ||
       !destinationEmail
     ) {
       this.toasterService.warning('Preencha os campos obrigatórios com valores válidos.');
@@ -125,24 +151,26 @@ export class TrelloIntegrationComponent implements OnInit {
     }
 
     this.savingSettings = true;
-    this.trelloIntegrationService.updateSettings({
-      retentionDays,
-      erpLookbackDays,
-      destinationEmail,
-      ccEmail,
-    }).subscribe({
-      next: settings => {
-        this.settings = settings;
-        this.savingSettings = false;
-        this.toasterService.success('Configurações da Integração Trello atualizadas.');
-        this.cdr.detectChanges();
-      },
-      error: error => {
-        this.savingSettings = false;
-        this.errorService.showError(error);
-        this.cdr.detectChanges();
-      },
-    });
+    this.trelloIntegrationService
+      .updateSettings({
+        retentionDays,
+        erpLookbackDays,
+        destinationEmail,
+        ccEmail,
+      })
+      .subscribe({
+        next: settings => {
+          this.settings = settings;
+          this.savingSettings = false;
+          this.toasterService.success('Configurações da Integração Trello atualizadas.');
+          this.cdr.detectChanges();
+        },
+        error: error => {
+          this.savingSettings = false;
+          this.errorService.showError(error);
+          this.cdr.detectChanges();
+        },
+      });
   }
 
   private loadSettings(): void {
@@ -173,26 +201,35 @@ export class TrelloIntegrationComponent implements OnInit {
     if (this.resendingEmail) return;
 
     this.resendingEmail = true;
-    this.trelloIntegrationService.resend(record.id).pipe(finalize(() => {
-      this.resendingEmail = false;
-      this.cdr.detectChanges();
-    })).subscribe({
-      next: updated => {
-        this.recordOffcanvas.update(updated);
-        this.loadSummary();
-        if (updated.status === 'SENT') {
-          this.toasterService.success(`Pedido: ${updated.order}<br>Item: ${updated.code}`, 'Pedido reenviado com sucesso!', { enableHtml: true });
-        } else {
-          this.toasterService.error(updated.errorMessage || 'Não foi possível reenviar o e-mail para o Trello.');
-        }
-      },
-      error: error => {
-        this.trelloIntegrationService.findById(record.id).subscribe({
-          next: current => this.recordOffcanvas.update(current),
-        });
-        this.errorService.showError(error);
-      },
-    });
+    this.trelloIntegrationService
+      .resend(record.id)
+      .pipe(
+        finalize(() => {
+          this.resendingEmail = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: updated => {
+          this.recordOffcanvas.update(updated);
+          this.loadSummary();
+          if (updated.status === 'SENT') {
+            this.toasterService.success(
+              `Pedido: ${updated.order}<br>Item: ${updated.code}`,
+              'Pedido reenviado com sucesso!',
+              { enableHtml: true },
+            );
+          } else {
+            this.toasterService.error(updated.errorMessage || 'Não foi possível reenviar o e-mail para o Trello.');
+          }
+        },
+        error: error => {
+          this.trelloIntegrationService.findById(record.id).subscribe({
+            next: current => this.recordOffcanvas.update(current),
+          });
+          this.errorService.showError(error);
+        },
+      });
   }
 
   private loadData(): void {
@@ -203,17 +240,22 @@ export class TrelloIntegrationComponent implements OnInit {
 
   private loadRecords(): void {
     this.loadingTable = true;
-    this.trelloIntegrationService.findSnapshot().pipe(finalize(() => {
-      this.loadingTable = false;
-      this.cdr.detectChanges();
-    })).subscribe({
-      next: records => {
-        this.records = records;
-        this.totalItems = records.length;
-        this.lastUpdatedAt = new Date();
-      },
-      error: error => this.errorService.showError(error),
-    });
+    this.trelloIntegrationService
+      .findSnapshot()
+      .pipe(
+        finalize(() => {
+          this.loadingTable = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: records => {
+          this.records = records;
+          this.totalItems = records.length;
+          this.lastUpdatedAt = new Date();
+        },
+        error: error => this.errorService.showError(error),
+      });
   }
 
   private loadSummary(): void {
@@ -225,5 +267,4 @@ export class TrelloIntegrationComponent implements OnInit {
       error: error => this.errorService.showError(error),
     });
   }
-
 }

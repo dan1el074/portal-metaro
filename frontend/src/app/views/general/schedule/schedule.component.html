@@ -1,0 +1,1271 @@
+<c-container class="h-auto px-4 schedule-page" style="max-width: 1200px" fluid>
+  <header class="sfc-welcome">
+    <p class="ops-header">
+      <span class="ops-welcome">Agenda</span>
+      <span class="ops-access-level"
+        >Organize reuniões e reserve os equipamentos da empresa</span
+      >
+    </p>
+  </header>
+  <section class="management-grid" aria-label="Tipos de reserva">
+    @for (item of filters; track item.id) {
+      <button
+        type="button"
+        class="management-card"
+        [class.selected]="filter() === item.id"
+        [attr.aria-pressed]="filter() === item.id"
+        (click)="setFilter(item.id)"
+      >
+        <span class="management-icon"
+          ><app-checklist-icon [name]="item.icon"
+        /></span>
+        <strong>{{ item.label }}</strong>
+        <small>{{ item.description }}</small>
+      </button>
+    }
+  </section>
+  <div class="schedule-actions">
+    <div class="secondary-actions">
+      @if (canManageResources) {
+        <button
+          cButton
+          color="secondary"
+          variant="ghost"
+          class="manage-resources"
+          (click)="openResources()"
+        >
+          <app-checklist-icon name="settings" />
+          Gerenciar recursos
+        </button>
+      }
+    </div>
+    <button
+      cButton
+      color="primary"
+      class="new-booking"
+      (click)="openBooking()"
+      [disabled]="loading() || !store.state().resources.length"
+    >
+      <app-checklist-icon name="plus" />
+      Nova reserva
+    </button>
+  </div>
+
+  @if (error() && !modal()) {
+    <div class="alert alert-danger" role="alert">
+      {{ error() }}
+      <button class="btn btn-sm btn-outline-danger" (click)="load()">
+        Tentar novamente
+      </button>
+    </div>
+  }
+  <c-card class="schedule-card">
+    <c-card-body>
+      <div class="calendar-toolbar">
+        <div class="date-navigation">
+          <div class="date-navigation-controls">
+            <button
+              class="btn btn-light"
+              type="button"
+              (click)="navigate(0)"
+              [disabled]="loading()"
+            >
+              Hoje
+            </button>
+            <div
+              class="btn-group"
+              role="group"
+              aria-label="Navegar entre períodos"
+            >
+              <button
+                class="btn btn-light"
+                aria-label="Período anterior"
+                (click)="navigate(-1)"
+                [disabled]="loading()"
+              >
+                ‹
+              </button>
+              <button
+                class="btn btn-light"
+                aria-label="Próximo período"
+                (click)="navigate(1)"
+                [disabled]="loading()"
+              >
+                ›
+              </button>
+            </div>
+          </div>
+          <h2 aria-live="polite">{{ title() }}</h2>
+        </div>
+        <div
+          class="view-switch"
+          role="group"
+          aria-label="Visualização do calendário"
+        >
+          @for (item of views; track item.id) {
+            <button
+              [class.active]="view() === item.id"
+              [attr.aria-pressed]="view() === item.id"
+              (click)="setView(item.id)"
+              [disabled]="loading()"
+            >
+              {{ item.label }}
+            </button>
+          }
+        </div>
+      </div>
+      @if (loading()) {
+        <div class="visually-hidden" role="status">Carregando agenda…</div>
+      }
+      @if (view() !== "timeline") {
+        <div
+          class="calendar-scroll"
+          [class.month-calendar]="view() === 'dayGridMonth'"
+          scheduleStickyHeader
+          [class.week-calendar]="view() === 'timeGridWeek'"
+          [class.list-calendar]="view() === 'listMonth'"
+          tabindex="0"
+          role="region"
+          aria-label="Calendário de reservas"
+        >
+          <full-calendar
+            #calendar
+            [options]="calendarOptions()"
+            [events]="calendarEvents()"
+          ></full-calendar>
+        </div>
+      } @else {
+        <app-schedule-timeline
+          [groups]="groups()"
+          [bookings]="bookings()"
+          [day]="anchor()"
+          [settings]="businessHours()"
+          [now]="now()"
+          [filter]="filter()"
+          (openBooking)="viewBooking($event)"
+          (hoverBooking)="timelineHover($event)"
+          (resizeBooking)="moveBooking($event.booking, $event.finish).finally($event.finish)"
+          (reserve)="reserveSlot($event.day, $event.resourceId, $event.end)"
+        />
+      }
+      @if (
+        view() === "timeGridWeek" || (view() === "timeline" && groups().length)
+      ) {
+        <p class="calendar-scroll-hint">
+          {{
+            view() === "timeline"
+              ? "Deslize horizontalmente para consultar todos os horários."
+              : "Deslize horizontalmente para consultar todos os dias."
+          }}
+        </p>
+      }
+    </c-card-body>
+  </c-card>
+</c-container>
+
+@if ((view() === "dayGridMonth" || view() === "timeline") && hoveredBooking(); as hovered) {
+  <span
+    class="visually-hidden"
+    [cTooltip]="reservationTooltip"
+    [cTooltipRef]="hovered.reference"
+    [cTooltipTrigger]="[]"
+    [cTooltipVisible]="true"
+    [cTooltipOptions]="{ strategy: 'fixed' }"
+  ></span>
+  <ng-template #reservationTooltip>
+    <span class="schedule-reservation-tooltip">{{ tooltipText() }}</span>
+  </ng-template>
+}
+
+<c-modal
+  class="reservation-details-modal"
+  [visible]="modal() === 'details'"
+  (visibleChange)="!$event && modal() === 'details' && closeModal()"
+  alignment="center"
+  size="lg"
+  scrollable
+>
+  <c-modal-header class="schedule-modal-header">
+    <div class="schedule-modal-heading">
+      <app-checklist-icon name="eye" />
+      <h5 cModalTitle>Detalhes da reserva</h5>
+    </div>
+    <button
+      cButtonClose
+      type="button"
+      aria-label="Fechar"
+      (click)="closeModal()"
+    ></button>
+  </c-modal-header>
+  @if (modal() === "details") {
+    <c-modal-body>
+      @if (error()) {
+        <div class="alert alert-danger" role="alert">{{ error() }}</div>
+      }
+      @if (detailsLoading()) {
+        <p class="text-body-secondary" role="status">
+          Carregando detalhes da reserva…
+        </p>
+      }
+      @if (selectedBooking(); as booking) {
+        <section class="reservation-summary">
+          <h6 class="reservation-title">{{ booking.title }}</h6>
+          <p class="reservation-description">{{ booking.description || "Sem descrição" }}</p>
+          <dl class="reservation-details-grid reservation-resource-grid">
+              <div>
+                <dt>Tipo</dt>
+                <dd class="reservation-kind">
+                  <app-checklist-icon [name]="resourceKind(booking.resourceId) === 'ASSET' ? 'package' : 'users'" />
+                  {{
+                    resourceKind(booking.resourceId) === "ASSET"
+                      ? "Ativo"
+                      : "Sala de reunião"
+                  }}
+                </dd>
+              </div>
+              @for (resource of store.state().resources; track resource.id) {
+                @if (resource.id === booking.resourceId) {
+                  <div>
+                    <dt>
+                      {{
+                        resourceKind(booking.resourceId) === "ASSET"
+                          ? "Tipo de ativo"
+                          : "Local"
+                      }}
+                    </dt>
+                    <dd>{{ groupLabel(resource.groupId) }}</dd>
+                  </div>
+                }
+              }
+              <div>
+                <dt>{{ resourceKind(booking.resourceId) === "ASSET" ? "Ativo" : "Sala de reunião" }}</dt>
+                <dd>{{ resourceLabel(booking.resourceId) }}</dd>
+              </div>
+            </dl>
+        </section>
+        <c-card class="configuration-card reservation-card">
+          <c-card-body>
+            <header><div><h6>Período</h6><p>Datas, horários e repetição.</p></div></header>
+            <dl class="reservation-details-grid reservation-period-grid">
+              <div>
+                <dt>Dia todo</dt>
+                <dd>{{ booking.allDay ? "Sim" : "Não" }}</dd>
+              </div>
+              <div>
+                <dt>Início</dt>
+                <dd>{{ bookingDateLabel(booking.start, !booking.allDay) }}</dd>
+              </div>
+              <div>
+                <dt>Término</dt>
+                <dd>{{ bookingEndLabel(booking) }}</dd>
+              </div>
+              <div>
+                <dt>Repetição</dt>
+                <dd>
+                  {{ repetitionLabel(booking)
+                  }}{{
+                    booking.recurrence && booking.recurrence !== "NONE"
+                      ? " · Sem data final"
+                      : ""
+                  }}
+                </dd>
+              </div>
+            </dl>
+          </c-card-body>
+        </c-card>
+        <c-card class="configuration-card reservation-card">
+          <c-card-body>
+            <header><div><h6>Registro</h6><p>Informações de criação e atualização.</p></div></header>
+            <dl class="reservation-details-grid reservation-audit-grid">
+              <div>
+                <dt>Criada por</dt>
+                <dd>{{ booking.createdByName || "Não informado" }}</dd>
+              </div>
+              <div>
+                <dt>Criada em</dt>
+                <dd>{{ bookingDateLabel(booking.createdAt) }}</dd>
+              </div>
+              <div>
+                <dt>Atualizada em</dt>
+                <dd>{{ bookingDateLabel(booking.updatedAt) }}</dd>
+              </div>
+            </dl>
+          </c-card-body>
+        </c-card>
+      }
+    </c-modal-body>
+    <c-modal-footer>
+      <button
+        cButton
+        type="button"
+        color="secondary"
+        variant="outline"
+        (click)="closeModal()"
+      >
+        Fechar
+      </button>
+      @if (canEditBooking(selectedBooking())) {
+        <button
+          cButton
+          type="button"
+          color="primary"
+          class="edit-reservation"
+          [disabled]="detailsLoading() || !!error()"
+          (click)="editSelectedBooking()"
+        >
+          <app-checklist-icon name="pencil" />
+          Editar
+        </button>
+      }
+    </c-modal-footer>
+  }
+</c-modal>
+
+<c-modal
+  class="booking-modal"
+  [visible]="modal() === 'booking'"
+  (visibleChange)="!$event && closeModal()"
+  alignment="center"
+  size="lg"
+  scrollable
+  [backdrop]="'static'"
+>
+  <c-modal-header class="schedule-modal-header">
+    <div class="schedule-modal-heading">
+      <app-checklist-icon name="clock" />
+      <h5 cModalTitle>
+        {{ draft.version === undefined ? "Nova reserva" : "Editar reserva" }}
+      </h5>
+    </div>
+    <button
+      cButtonClose
+      type="button"
+      aria-label="Fechar"
+      [disabled]="saving()"
+      (click)="closeModal()"
+    ></button>
+  </c-modal-header>
+  @if (modal() === "booking") {
+    <form #bookingForm="ngForm" (ngSubmit)="save()">
+      <c-modal-body>
+        @if (error() && modal() === "booking") {
+          <div class="alert alert-danger" role="alert">{{ error() }}</div>
+        }
+        <c-card class="configuration-card booking-details">
+          <c-card-body>
+            <header>
+              <div>
+                <h6>Detalhes da reserva</h6>
+                <p>Escolha uma sala de reunião ou um ativo compartilhado.</p>
+              </div>
+            </header>
+            <c-tabs
+              [activeItemKey]="bookingKind()"
+              (activeItemKeyChange)="changeBookingKind($event)"
+            >
+              <c-tabs-list
+                class="nav-enclosed resource-category-tabs booking-category-tabs"
+                aria-label="Tipo de reserva"
+              >
+                <button
+                  cTab
+                  itemKey="MEETING"
+                  type="button"
+                  [disabled]="saving()"
+                >
+                  <app-checklist-icon name="users" />
+                  Sala de reunião
+                </button>
+                <button
+                  cTab
+                  itemKey="ASSET"
+                  type="button"
+                  [disabled]="saving()"
+                >
+                  <app-checklist-icon name="package" />
+                  Ativo
+                </button>
+              </c-tabs-list>
+            </c-tabs>
+            <div id="booking-resource-label" class="form-label">
+              {{ bookingKind() === "MEETING" ? "Sala de reunião" : "Ativo" }}
+            </div>
+            <c-multi-select
+              id="booking-resource"
+              class="mb-3"
+              name="resource"
+              [ngModel]="draft.resourceId"
+              (ngModelChange)="selectBookingResource($event)"
+              [multiple]="false"
+              [selectAll]="false"
+              selectionType="text"
+              optionsStyle="text"
+              [clearSearchOnSelect]="true"
+              [optionsMaxHeight]="260"
+              placeholder="Selecione um recurso"
+              searchPlaceholder="Buscar recurso..."
+              searchNoResultsLabel="Nenhum recurso encontrado"
+              ariaCleanerLabel="Limpar recurso"
+              ariaIndicatorLabel="Mostrar recursos"
+              aria-labelledby="booking-resource-label"
+              required
+              [disabled]="saving()"
+            >
+              @for (group of bookingGroups(); track group.id) {
+                <c-multi-select-optgroup [label]="group.name">
+                  @for (resource of group.resources; track resource.id) {
+                    <c-multi-select-option [value]="resource.id">
+                      {{ resourceLabel(resource.id) }}
+                    </c-multi-select-option>
+                  }
+                </c-multi-select-optgroup>
+              }
+            </c-multi-select>
+            @if (!bookingGroups().length) {
+              <p class="text-body-secondary small mb-0">
+                Nenhum recurso cadastrado nesta categoria.
+              </p>
+            }
+            <label class="form-label" for="booking-title">Título</label>
+            <input
+              id="booking-title"
+              class="form-control mb-3"
+              name="title"
+              [(ngModel)]="draft.title"
+              required
+              maxlength="160"
+              [disabled]="saving()"
+            />
+            <label class="form-label" for="booking-description"
+              >Descrição</label
+            >
+            <textarea
+              id="booking-description"
+              class="form-control booking-description"
+              name="description"
+              [(ngModel)]="draft.description"
+              rows="3"
+              maxlength="2000"
+              [disabled]="saving()"
+              placeholder="Observações sobre a reserva"
+            ></textarea>
+          </c-card-body>
+        </c-card>
+        <c-card class="configuration-card booking-period">
+          <c-card-body>
+            <header>
+              <div>
+                <h6>Período</h6>
+                <p>Defina os dias e horários da reserva.</p>
+              </div>
+            </header>
+            <div class="form-check form-switch booking-all-day mb-3">
+              <input
+                id="booking-allday"
+                type="checkbox"
+                class="form-check-input"
+                name="allDay"
+                [(ngModel)]="draft.allDay"
+                (ngModelChange)="toggleAllDay()"
+                [disabled]="saving()"
+              />
+              <label class="form-check-label" for="booking-allday"
+                >Dia todo</label
+              >
+            </div>
+            @if (draft.allDay) {
+              <div id="booking-range-label" class="form-label">
+                Período da reserva
+              </div>
+              <c-date-range-picker
+                [firstDayOfWeek]="0"
+                [weekdayFormat]="3"
+                id="booking-range"
+                [startDate]="bookingDate('start')"
+                (startDateChange)="setBookingDate('start', $event)"
+                [endDate]="bookingDate('end')"
+                (endDateChange)="setBookingDate('end', $event)"
+                locale="pt-BR"
+                [showWeekNumber]="false"
+                [placeholder]="bookingRangePlaceholders"
+                aria-labelledby="booking-range-label"
+                [disabled]="saving()"
+              />
+            } @else {
+              <div id="booking-day-label" class="form-label">
+                Data da reserva
+              </div>
+              <c-date-picker
+                [firstDayOfWeek]="0"
+                [weekdayFormat]="3"
+                id="booking-day"
+                name="day"
+                [ngModel]="bookingDate('start')"
+                (ngModelChange)="setBookingDay($event)"
+                locale="pt-BR"
+                [showWeekNumber]="false"
+                closeOnSelect
+                placeholder="Selecione a data"
+                aria-labelledby="booking-day-label"
+                required
+                [disabled]="saving()"
+              />
+              <div class="row g-3 mt-0">
+                <div class="col-sm-6">
+                  <div id="booking-start-time-label" class="form-label">
+                    Horário de início
+                  </div>
+                  <c-time-picker
+                    name="startTime"
+                    [filterHours]="bookingStartHours"
+                    locale="pt-BR"
+                    placeholder="Selecione o horário"
+                    [cleaner]="false"
+                    [filterMinutes]="quarterHourMinutes"
+                    [inputReadOnly]="true"
+                    [ngModel]="
+                      draft.start.length >= 16 ? bookingDate('start') : null
+                    "
+                    (ngModelChange)="setBookingTime('start', $event)"
+                    required
+                    [disabled]="saving()"
+                    aria-labelledby="booking-start-time-label"
+                  />
+                </div>
+                <div class="col-sm-6">
+                  <div id="booking-end-time-label" class="form-label">
+                    Horário de término
+                  </div>
+                  <c-time-picker
+                    name="endTime"
+                    [filterHours]="bookingEndHours"
+                    locale="pt-BR"
+                    placeholder="Selecione o horário"
+                    [cleaner]="false"
+                    [filterMinutes]="quarterHourMinutes"
+                    [inputReadOnly]="true"
+                    [ngModel]="
+                      draft.end.length >= 16 ? bookingDate('end') : null
+                    "
+                    (ngModelChange)="setBookingTime('end', $event)"
+                    required
+                    [disabled]="saving()"
+                    aria-labelledby="booking-end-time-label"
+                  />
+                </div>
+              </div>
+            }
+            <label for="booking-recurrence" class="form-label mt-3"
+              >Repetição</label
+            >
+            <select
+              cSelect
+              id="booking-recurrence"
+              class="mb-3 booking-recurrence"
+              name="recurrence"
+              [ngModel]="draft.recurrence ?? 'NONE'"
+              (ngModelChange)="draft.recurrence = $event"
+              [disabled]="saving()"
+            >
+              @for (item of repetitions; track item.id) {
+                <option [value]="item.id">{{ item.label }}</option>
+              }
+            </select>
+            @if (draft.recurrence && draft.recurrence !== "NONE") {
+              <p class="text-body-secondary small">
+                A repetição não tem data final.
+                {{
+                  draft.version === undefined
+                    ? ""
+                    : "As alterações serão aplicadas a toda a repetição, incluindo as ocorrências passadas."
+                }}
+              </p>
+              @if (draft.recurrence === "MONTHLY") {
+                <p class="text-body-secondary small">
+                  Nos meses mais curtos, será usado o último dia disponível.
+                </p>
+              }
+            }
+          </c-card-body>
+        </c-card>
+        @if (deleteConfirmation) {
+          <div class="alert alert-warning mt-3" role="alert">
+            @if (draft.recurrence && draft.recurrence !== "NONE") {
+              <p>O que deseja excluir?</p>
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  id="delete-occurrence"
+                  name="deleteScope"
+                  value="ONE"
+                  [(ngModel)]="deleteScope"
+                  [disabled]="saving()"
+                />
+                <label class="form-check-label" for="delete-occurrence"
+                  >Somente esta ocorrência</label
+                >
+              </div>
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="radio"
+                  id="delete-series"
+                  name="deleteScope"
+                  value="ALL"
+                  [(ngModel)]="deleteScope"
+                  [disabled]="saving()"
+                />
+                <label class="form-check-label" for="delete-series">
+                  Toda a repetição, incluindo as ocorrências passadas
+                </label>
+              </div>
+            } @else {
+              Excluir esta reserva? Clique em “Confirmar exclusão” para
+              continuar.
+            }
+          </div>
+        }
+      </c-modal-body>
+      <c-modal-footer>
+        @if (draft.version !== undefined) {
+          <button
+            type="button"
+            class="btn btn-outline-danger me-auto"
+            [disabled]="saving()"
+            (click)="remove()"
+          >
+            {{ deleteConfirmation ? "Confirmar exclusão" : "Excluir" }}
+          </button>
+        }
+        <button
+          type="button"
+          cButton
+          color="secondary"
+          variant="outline"
+          [disabled]="saving()"
+          (click)="closeModal()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          cButton
+          color="primary"
+          [disabled]="
+            saving() ||
+            bookingForm.invalid ||
+            draft.resourceId === null ||
+            !draft.start ||
+            !draft.end
+          "
+        >
+          {{ saving() ? "Salvando…" : "Salvar reserva" }}
+        </button>
+      </c-modal-footer>
+    </form>
+  }
+</c-modal>
+
+<c-modal
+  class="resources-modal"
+  [visible]="modal() === 'resources' && !resourceAction()"
+  (visibleChange)="onResourcesVisibleChange($event)"
+  alignment="center"
+  backdrop="static"
+  size="xl"
+  scrollable
+>
+  <c-modal-header class="schedule-modal-header">
+    <div class="schedule-modal-heading">
+      <app-checklist-icon name="settings" />
+      <h5 cModalTitle>Gerenciar recursos</h5>
+    </div>
+    <button
+      cButtonClose
+      type="button"
+      aria-label="Fechar"
+      [disabled]="saving()"
+      (click)="closeModal()"
+    ></button>
+  </c-modal-header>
+  <c-modal-body>
+    @if (error() && modal() === "resources") {
+      <div class="alert alert-danger" role="alert">{{ error() }}</div>
+    }
+    <c-tabs
+      [activeItemKey]="resourceTab"
+      (activeItemKeyChange)="changeResourceTab($event)"
+    >
+      <div class="resource-category-toolbar">
+        <p>Gerencie as salas, os ativos e os horários da agenda.</p>
+        <c-tabs-list
+          class="nav-enclosed resource-category-tabs flex-shrink-0 ms-auto"
+          aria-label="Categoria dos recursos"
+        >
+          <button cTab itemKey="MEETING" [disabled]="saving()">
+            <app-checklist-icon name="users" />
+            Salas de reunião
+          </button>
+          <button cTab itemKey="ASSET" [disabled]="saving()">
+            <app-checklist-icon name="package" />
+            Ativos
+          </button>
+          <button cTab itemKey="HOURS" [disabled]="saving()">
+            <app-checklist-icon name="clock" />
+            Horários
+          </button>
+        </c-tabs-list>
+      </div>
+      <c-tabs-content>
+        <c-tab-panel itemKey="MEETING">
+          @if (resourceTab === "MEETING") {
+            <ng-container [ngTemplateOutlet]="resourceConfiguration" />
+          }
+        </c-tab-panel>
+        <c-tab-panel itemKey="ASSET">
+          @if (resourceTab === "ASSET") {
+            <ng-container [ngTemplateOutlet]="resourceConfiguration" />
+          }
+        </c-tab-panel>
+        <c-tab-panel itemKey="HOURS">
+          @if (modal() === "resources" && resourceTab === "HOURS") {
+            <form
+              id="schedule-hours-form"
+              #hoursForm="ngForm"
+              (ngSubmit)="saveBusinessHours()"
+            >
+              <c-card class="configuration-card business-hours-card">
+                <c-card-body>
+                  <header>
+                    <div>
+                      <h6>Horário de atendimento</h6>
+                      <p>
+                        Limite global para reservar salas e ativos em todas as
+                        visualizações. Reservas de dia todo ocupam todo o
+                        período de atendimento.
+                      </p>
+                    </div>
+                  </header>
+                  <div class="business-hours-form">
+                    <div>
+                      <label class="form-label" id="openingTime-label"
+                        >Início do atendimento</label
+                      >
+                      <c-time-picker
+                        name="openingTime"
+                        locale="pt-BR"
+                        [ngModel]="settingsDate('openingTime')"
+                        (ngModelChange)="setSettingsTime('openingTime', $event)"
+                        [filterMinutes]="quarterHourMinutes"
+                        [cleaner]="false"
+                        [inputReadOnly]="true"
+                        [disabled]="saving()"
+                        aria-labelledby="openingTime-label"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label class="form-label" id="closingTime-label"
+                        >Término do atendimento</label
+                      >
+                      <c-time-picker
+                        name="closingTime"
+                        locale="pt-BR"
+                        [ngModel]="settingsDate('closingTime')"
+                        (ngModelChange)="setSettingsTime('closingTime', $event)"
+                        [filterMinutes]="quarterHourMinutes"
+                        [cleaner]="false"
+                        [inputReadOnly]="true"
+                        [disabled]="saving()"
+                        aria-labelledby="closingTime-label"
+                        required
+                      />
+                    </div>
+                  </div>
+                </c-card-body>
+              </c-card>
+              <c-card
+                class="configuration-card business-hours-card working-hours-card"
+              >
+                <c-card-body>
+                  <header>
+                    <div>
+                      <h6>Horário de expediente</h6>
+                      <p>
+                        Faixa visual dentro do atendimento. Na Semana, os
+                        horários fora do expediente recebem um fundo diferente e
+                        continuam disponíveis para reservas.
+                      </p>
+                    </div>
+                  </header>
+                  <div class="business-hours-form">
+                    <div>
+                      <label class="form-label" id="workStartTime-label"
+                        >Início do expediente</label
+                      >
+                      <c-time-picker
+                        name="workStartTime"
+                        locale="pt-BR"
+                        [ngModel]="settingsDate('workStartTime')"
+                        (ngModelChange)="
+                          setSettingsTime('workStartTime', $event)
+                        "
+                        [filterMinutes]="quarterHourMinutes"
+                        [cleaner]="false"
+                        [inputReadOnly]="true"
+                        [disabled]="saving()"
+                        aria-labelledby="workStartTime-label"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label class="form-label" id="workEndTime-label"
+                        >Término do expediente</label
+                      >
+                      <c-time-picker
+                        name="workEndTime"
+                        locale="pt-BR"
+                        [ngModel]="settingsDate('workEndTime')"
+                        (ngModelChange)="setSettingsTime('workEndTime', $event)"
+                        [filterMinutes]="quarterHourMinutes"
+                        [cleaner]="false"
+                        [inputReadOnly]="true"
+                        [disabled]="saving()"
+                        aria-labelledby="workEndTime-label"
+                        required
+                      />
+                    </div>
+                  </div>
+                </c-card-body>
+              </c-card>
+            </form>
+          }
+        </c-tab-panel>
+      </c-tabs-content>
+    </c-tabs>
+  </c-modal-body>
+  <c-modal-footer>
+    <button
+      cButton
+      type="button"
+      color="secondary"
+      variant="outline"
+      [disabled]="saving()"
+      (click)="closeModal()"
+    >
+      Fechar
+    </button>
+    @if (resourceTab === "HOURS") {
+      <button
+        cButton
+        color="primary"
+        type="submit"
+        form="schedule-hours-form"
+        class="business-hours-save"
+        [disabled]="saving() || !hoursForm?.valid"
+      >
+        <app-checklist-icon name="save" />
+        Salvar
+      </button>
+    }
+  </c-modal-footer>
+</c-modal>
+
+<c-modal
+  class="resource-action-modal resources-modal"
+  [visible]="resourceAction() !== null"
+  (visibleChange)="!$event && closeResourceAction()"
+  alignment="center"
+  backdrop="static"
+  scrollable
+  [keyboard]="!saving()"
+>
+  <c-modal-header class="schedule-modal-header">
+    <div class="schedule-modal-heading">
+      <app-checklist-icon
+        [name]="resourceAction()?.operation === 'delete' ? 'trash' : 'pencil'"
+      />
+      <h5 cModalTitle>{{ resourceActionTitle() }}</h5>
+    </div>
+    <button
+      cButtonClose
+      type="button"
+      aria-label="Fechar"
+      [disabled]="saving()"
+      (click)="closeResourceAction()"
+    ></button>
+  </c-modal-header>
+  @if (resourceAction(); as action) {
+    <form #actionForm="ngForm" (ngSubmit)="confirmResourceAction()">
+      <c-modal-body class="management-editor">
+        @if (resourceActionError()) {
+          <div class="alert alert-danger" role="alert">
+            {{ resourceActionError() }}
+          </div>
+        }
+        @if (action.operation === "delete") {
+          <p>
+            Confirma a exclusão de
+            <strong>{{ action.name }}</strong>
+            ?
+          </p>
+          @if (deleteBlocked()) {
+            <div class="alert alert-warning mb-0" role="alert">
+              {{ deleteBlocked() }}
+            </div>
+          }
+        } @else {
+          <label for="management-name">Nome</label>
+          <input
+            cFormControl
+            id="management-name"
+            name="name"
+            [(ngModel)]="actionDraft.name"
+            required
+            [maxlength]="action.target === 'group' ? 100 : 120"
+            [disabled]="saving()"
+          />
+          @if (action.target === "group" && action.kind === "ASSET") {
+            <label class="management-color">
+              Cor
+              <span class="management-color-control">
+                <app-schedule-color-picker
+                  [(color)]="actionDraft.color"
+                  [disabled]="saving()"
+                  label="Cor do tipo de ativo"
+                />
+                <span class="management-color-hint"
+                  >Clique para editar a cor</span
+                >
+              </span>
+            </label>
+          }
+          @if (action.target === "resource") {
+            <label for="management-group">{{
+              action.kind === "MEETING" ? "Local" : "Tipo de ativo"
+            }}</label>
+            <select
+              cSelect
+              id="management-group"
+              name="groupId"
+              [(ngModel)]="actionDraft.groupId"
+              required
+              [disabled]="saving()"
+            >
+              @for (group of actionGroups(); track group.id) {
+                <option [ngValue]="group.id">{{ group.name }}</option>
+              }
+            </select>
+            @if (action.kind === "ASSET") {
+              <label for="management-patrimony"
+                >Número patrimonial (opcional)</label
+              >
+              <input
+                cFormControl
+                id="management-patrimony"
+                name="patrimony"
+                [(ngModel)]="actionDraft.patrimony"
+                maxlength="40"
+                [disabled]="saving()"
+              />
+            }
+          }
+        }
+      </c-modal-body>
+      <c-modal-footer>
+        <button
+          cButton
+          color="secondary"
+          variant="outline"
+          type="button"
+          [disabled]="saving()"
+          (click)="closeResourceAction()"
+        >
+          Cancelar
+        </button>
+        <button
+          cButton
+          [color]="action.operation === 'delete' ? 'danger' : 'primary'"
+          type="submit"
+          [disabled]="
+            saving() ||
+            actionForm.invalid ||
+            (action.operation === 'delete' && !!deleteBlocked())
+          "
+        >
+          {{ action.operation === "delete" ? "Excluir" : "Salvar" }}
+        </button>
+      </c-modal-footer>
+    </form>
+  }
+</c-modal>
+
+<ng-template #resourceConfiguration>
+  <div class="resource-configuration-grid">
+    <c-card class="configuration-card">
+      <c-card-body>
+        <header>
+          <div>
+            <h6>{{ kind === "MEETING" ? "Locais" : "Tipos de ativo" }}</h6>
+          </div>
+          <span
+            class="badge rounded-pill bg-body-tertiary text-body-secondary"
+            >{{ matchingGroups().length }}</span
+          >
+        </header>
+        <form
+          #groupForm="ngForm"
+          (ngSubmit)="addGroup()"
+          class="group-create"
+          [class.asset-group-form]="kind === 'ASSET'"
+        >
+          <label>
+            {{ kind === "MEETING" ? "Novo local" : "Novo tipo de ativo" }}
+            <input
+              cFormControl
+              name="groupName"
+              [(ngModel)]="groupName"
+              required
+              maxlength="100"
+              [placeholder]="
+                kind === 'MEETING' ? 'Pavilhão 2...' : 'Notebook...'
+              "
+              [disabled]="saving()"
+            />
+          </label>
+          @if (kind === "ASSET") {
+            <label class="group-color-label">
+              Cor
+              <app-schedule-color-picker
+                [(color)]="groupColor"
+                [disabled]="saving()"
+                label="Cor do novo tipo de ativo"
+              />
+            </label>
+          }
+          <button
+            cButton
+            color="primary"
+            type="submit"
+            [disabled]="saving() || groupForm.invalid"
+          >
+            <app-checklist-icon name="plus" />
+            Adicionar
+          </button>
+        </form>
+        <div class="table-container">
+          <table
+            [attr.aria-label]="
+              kind === 'MEETING'
+                ? 'Locais cadastrados'
+                : 'Tipos de ativo cadastrados'
+            "
+          >
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>{{ kind === "MEETING" ? "Local" : "Tipo de ativo" }}</th>
+                @if (kind === "ASSET") {
+                  <th class="color-column">Cor</th>
+                }
+                <th class="count-column">
+                  {{ kind === "MEETING" ? "Salas" : "Ativos" }}
+                </th>
+                <th aria-label="Ações"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (group of matchingGroups(); track group.id) {
+                <tr>
+                  <td class="record-id">{{ group.id }}</td>
+                  <td class="record-name">{{ group.name }}</td>
+                  @if (kind === "ASSET") {
+                    <td class="color-column">
+                      <app-schedule-color-picker
+                        [compact]="true"
+                        [color]="group.color || '#7953bd'"
+                        [disabled]="saving()"
+                        [label]="'Cor de ' + group.name"
+                        (colorChange)="changeGroupColor(group, $event)"
+                      />
+                    </td>
+                  }
+                  <td class="count-column">{{ resourceCount(group.id) }}</td>
+                  <td class="actions">
+                    <button
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'Editar ' + group.name"
+                      cTooltip="Editar"
+                      cTooltipPlacement="top"
+                      (click)="openGroupAction(group, 'edit')"
+                    >
+                      <app-checklist-icon name="pencil" />
+                    </button>
+                    <button
+                      type="button"
+                      class="danger"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'Excluir ' + group.name"
+                      cTooltip="Excluir"
+                      cTooltipPlacement="top"
+                      (click)="openGroupAction(group, 'delete')"
+                    >
+                      <app-checklist-icon name="trash" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="kind === 'ASSET' ? 5 : 4" class="empty">
+                    {{
+                      kind === "MEETING"
+                        ? "Nenhum local cadastrado."
+                        : "Nenhum tipo de ativo cadastrado."
+                    }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </c-card-body>
+    </c-card>
+    <c-card class="configuration-card">
+      <c-card-body>
+        <header>
+          <div>
+            <h6>{{ kind === "MEETING" ? "Salas de reunião" : "Ativos" }}</h6>
+          </div>
+          <span class="badge rounded-pill bg-body-tertiary text-body-secondary">
+            {{ configuredResources().length }}
+          </span>
+        </header>
+        <form
+          #resourceForm="ngForm"
+          (ngSubmit)="addResource()"
+          class="resource-create"
+          [class.asset-form]="kind === 'ASSET'"
+        >
+          <label for="resource-group">
+            {{ kind === "MEETING" ? "Local" : "Tipo" }}
+            <select
+              cSelect
+              id="resource-group"
+              name="groupId"
+              [(ngModel)]="resourceDraft.groupId"
+              required
+              [disabled]="saving()"
+            >
+              <option [ngValue]="null" disabled>Selecione</option>
+              @for (group of matchingGroups(); track group.id) {
+                <option [ngValue]="group.id">{{ group.name }}</option>
+              }
+            </select>
+          </label>
+          <label for="resource-name">
+            {{ kind === "MEETING" ? "Nome da sala" : "Nome do equipamento" }}
+            <input
+              cFormControl
+              id="resource-name"
+              name="name"
+              [(ngModel)]="resourceDraft.name"
+              required
+              maxlength="120"
+              [disabled]="saving()"
+            />
+          </label>
+          @if (kind === "ASSET") {
+            <label for="resource-patrimony">
+              Número patrimonial (opcional)
+              <input
+                cFormControl
+                id="resource-patrimony"
+                name="patrimony"
+                [(ngModel)]="resourceDraft.patrimony"
+                maxlength="40"
+                [disabled]="saving()"
+              />
+            </label>
+          }
+          <button
+            cButton
+            color="primary"
+            type="submit"
+            [disabled]="saving() || resourceForm.invalid"
+          >
+            <app-checklist-icon name="plus" />
+            Adicionar
+          </button>
+        </form>
+        <div class="table-container">
+          <table
+            [attr.aria-label]="
+              kind === 'MEETING'
+                ? 'Salas de reunião cadastradas'
+                : 'Ativos cadastrados'
+            "
+          >
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>{{ kind === "MEETING" ? "Sala" : "Equipamento" }}</th>
+                <th>{{ kind === "MEETING" ? "Local" : "Tipo" }}</th>
+                @if (kind === "ASSET") {
+                  <th>Patrimônio</th>
+                }
+                <th aria-label="Ações"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (resource of configuredResources(); track resource.id) {
+                <tr>
+                  <td class="record-id">{{ resource.id }}</td>
+                  <td class="record-name">{{ resource.name }}</td>
+                  <td>{{ groupLabel(resource.groupId) }}</td>
+                  @if (kind === "ASSET") {
+                    <td>{{ resource.patrimony || "—" }}</td>
+                  }
+                  <td class="actions">
+                    <button
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'Editar ' + resource.name"
+                      cTooltip="Editar"
+                      cTooltipPlacement="top"
+                      (click)="openResourceAction(resource, 'edit')"
+                    >
+                      <app-checklist-icon name="pencil" />
+                    </button>
+                    <button
+                      type="button"
+                      class="danger"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'Excluir ' + resource.name"
+                      cTooltip="Excluir"
+                      cTooltipPlacement="top"
+                      (click)="openResourceAction(resource, 'delete')"
+                    >
+                      <app-checklist-icon name="trash" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="kind === 'ASSET' ? 5 : 4" class="empty">
+                    {{
+                      kind === "MEETING"
+                        ? "Nenhuma sala cadastrada."
+                        : "Nenhum ativo cadastrado."
+                    }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </c-card-body>
+    </c-card>
+  </div>
+</ng-template>

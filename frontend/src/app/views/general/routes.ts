@@ -9,6 +9,14 @@ export const routes: Routes = [
     },
     children: [
       {
+        path: 'schedule',
+        loadComponent: () => import('./schedule/schedule.component').then(m => m.ScheduleComponent),
+        canActivate: [AuthGuard],
+        data: {
+          title: 'Agenda'
+        }
+      },
+      {
         path: '',
         redirectTo: '/',
         pathMatch: 'full'

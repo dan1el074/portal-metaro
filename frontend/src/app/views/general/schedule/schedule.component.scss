@@ -1,0 +1,834 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.schedule-page {
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 32px;
+  container: schedule-page / inline-size;
+}
+
+.management-icon {
+  display: grid;
+  place-items: center;
+  color: var(--cui-primary);
+}
+
+.management-card.selected {
+  border-color: var(--cui-primary);
+  box-shadow: 0 0 0 1px rgba(var(--cui-primary-rgb), 0.12);
+}
+
+.schedule-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.schedule-actions .secondary-actions {
+  display: flex;
+}
+
+.schedule-actions button {
+  width: auto;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.schedule-actions .new-booking {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.schedule-actions .manage-resources {
+  font-size: 14px;
+}
+
+.calendar-toolbar,
+.date-navigation {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.calendar-toolbar {
+  justify-content: space-between;
+}
+
+.date-navigation {
+  flex: 1 1 270px;
+  min-width: 0;
+}
+
+.date-navigation h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.calendar-scroll-hint {
+  display: none;
+}
+.sfc-welcome {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.management-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.management-card {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 0.75rem;
+  padding: 1rem;
+  text-align: left;
+  border: 1px solid var(--cui-border-color);
+  border-radius: 0.5rem;
+  background: var(--cui-body-bg);
+  color: inherit;
+  transition: 0.15s;
+}
+
+.management-card:hover {
+  border-color: rgba(var(--cui-primary-rgb), 0.45);
+  transform: translateY(-1px);
+}
+
+.management-icon {
+  grid-row: 1/3;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.45rem;
+  background: rgba(var(--cui-primary-rgb), 0.1);
+}
+
+.management-card strong {
+  font-size: 0.9rem;
+}
+
+.management-card small {
+  color: var(--cui-secondary-color);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 1100px) {
+  .management-card {
+    grid-template-rows: auto;
+    align-items: center;
+  }
+
+  .management-icon {
+    grid-row: auto;
+  }
+
+  .management-card small {
+    display: none;
+  }
+}
+
+.schedule-card {
+  position: relative;
+  margin-bottom: 32px;
+  min-width: 0;
+  container: schedule / inline-size;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.schedule-card > c-card-body {
+  padding: 20px;
+}
+
+.calendar-toolbar {
+  margin-bottom: 18px;
+}
+
+.date-navigation h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  text-transform: none;
+}
+
+.date-navigation .btn {
+  color: var(--cui-body-color);
+  background: var(--cui-tertiary-bg);
+  border-color: var(--cui-border-color);
+  transition:
+    background-color 0.15s ease-in-out,
+    border-color 0.15s ease-in-out,
+    color 0.15s ease-in-out;
+}
+
+.date-navigation-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.date-navigation-controls .btn-group > .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0 0 5px 0;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.date-navigation .btn:hover:not(:disabled) {
+  background-color: rgba(var(--cui-primary-rgb), 0.12);
+  color: var(--cui-primary);
+  border-color: rgba(var(--cui-primary-rgb), 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .date-navigation .btn {
+    transition: none;
+  }
+}
+
+.view-switch {
+  display: flex;
+  background: var(--cui-tertiary-bg);
+  border: 1px solid var(--cui-border-color);
+  border-radius: 9px;
+  padding: 3px;
+}
+
+.view-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--cui-secondary-color);
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.view-switch button.active {
+  background: var(--cui-body-bg);
+  color: var(--cui-primary);
+  box-shadow: 0 1px 4px #0002;
+  font-weight: 600;
+}
+
+.calendar-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  overflow: auto;
+}
+
+full-calendar {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.calendar-hint {
+  margin: 14px 0 0;
+}
+
+.week-calendar full-calendar {
+  min-width: 640px;
+}
+
+.schedule-modal-header,
+.schedule-modal-heading {
+  display: flex;
+  align-items: center;
+}
+
+.schedule-modal-heading {
+  gap: 8px;
+  min-width: 0;
+}
+
+.schedule-modal-heading h5 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.schedule-modal-heading app-checklist-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--cui-secondary-color);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.resource-category-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.resource-category-toolbar p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--cui-secondary-color);
+  font-size: 13px;
+}
+
+.resource-category-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.resource-configuration-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.business-hours-card {
+  margin-bottom: 20px;
+}
+
+.business-hours-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.business-hours-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.business-hours-form .form-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.configuration-card {
+  border: 1px solid var(--cui-border-color);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.configuration-card c-card-body {
+  padding: 18px;
+  min-width: 0;
+}
+
+.configuration-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.configuration-card h6 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.configuration-card header p {
+  margin: 3px 0 0;
+  color: var(--cui-secondary-color);
+  font-size: 12px;
+}
+
+.group-create,
+.resource-create {
+  display: grid;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.group-create {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.group-create.asset-group-form {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.color-column {
+  width: 64px;
+}
+
+.resource-create {
+  grid-template-columns: minmax(160px, 0.7fr) minmax(200px, 1.3fr) auto;
+}
+
+.resource-create.asset-form {
+  grid-template-columns: minmax(140px, 0.7fr) minmax(180px, 1.2fr) minmax(
+      170px,
+      0.8fr
+    ) auto;
+}
+
+.group-create label,
+.resource-create label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  color: var(--cui-body-color);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.group-create input,
+.resource-create input,
+.resource-create select {
+  height: 40px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.configuration-card form button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  min-height: 40px;
+  padding: 5px 10px;
+  font-size: 13px;
+  justify-self: start;
+  align-self: end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.booking-details {
+  margin-bottom: 20px;
+}
+
+.reservation-card + .reservation-card {
+  margin-top: 12px;
+}
+
+.reservation-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.reservation-period-grid,
+.reservation-audit-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.reservation-summary {
+  margin-bottom: 20px;
+  padding-inline: 18px;
+}
+
+.reservation-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.reservation-resource-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.reservation-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reservation-details-grid dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cui-secondary-color);
+  margin-bottom: 4px;
+}
+
+.reservation-details-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.reservation-description {
+  margin: 0 0 20px;
+  font-size: 16px;
+  font-weight: 400;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.edit-reservation {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.booking-modal .booking-recurrence {
+  min-height: 40px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+@media (max-width: 575px) {
+  .reservation-resource-grid,
+  .reservation-period-grid,
+  .reservation-audit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 350px) {
+  .reservation-resource-grid,
+  .reservation-period-grid,
+  .reservation-audit-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.booking-modal .configuration-card,
+.resources-modal .business-hours-card {
+  overflow: visible;
+}
+
+.booking-category-tabs {
+  margin-bottom: 20px;
+}
+
+.booking-modal .form-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.booking-description {
+  min-height: 92px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.booking-all-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 0;
+}
+
+.booking-all-day .form-check-input {
+  float: none;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+}
+
+.booking-all-day .form-check-label {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.table-container {
+  overflow: auto;
+  max-height: 270px;
+  border: 1px solid var(--cui-border-color);
+  border-radius: 8px;
+}
+
+.table-container table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table-container th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cui-border-color);
+  background: rgba(var(--cui-emphasis-color-rgb), 0.04);
+  color: var(--cui-medium-emphasis);
+  font-weight: 600;
+  text-align: left;
+}
+
+.table-container td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--cui-border-color);
+}
+
+.table-container tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.record-id {
+  max-width: 180px;
+  color: var(--cui-secondary-color);
+  font-family: monospace;
+  font-size: 12px;
+}
+
+.record-name {
+  font-weight: 600;
+}
+
+.actions {
+  width: 116px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.actions button {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cui-medium-emphasis);
+}
+
+.actions button:hover {
+  background: var(--cui-tertiary-bg);
+  color: var(--cui-primary);
+}
+
+.actions button.danger:hover {
+  color: var(--cui-danger);
+}
+
+.actions app-checklist-icon {
+  font-size: 16px;
+}
+
+.empty {
+  padding: 28px;
+  color: var(--cui-secondary-color);
+  text-align: center;
+}
+
+.table-container .count-column {
+  width: 100px;
+  text-align: center;
+}
+.management-editor label {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.management-editor label:first-child {
+  margin-top: 0;
+}
+.management-editor .form-control,
+.management-editor .form-select {
+  height: 40px;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.management-editor .management-color {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.management-color-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.management-color-hint {
+  color: var(--cui-secondary-color);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+@media (max-width: 991.98px) {
+  .schedule-page {
+    padding-right: 12px !important;
+    padding-left: 12px !important;
+  }
+
+  .resource-create,
+  .resource-create.asset-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 500px) {
+  .schedule-card {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+    border-radius: 0;
+  }
+}
+
+@container schedule-page (max-width: 630px) {
+  .sfc-welcome {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sfc-welcome .ops-header {
+    width: 100%;
+  }
+
+  .management-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container schedule-page (max-width: 570px) {
+  .sfc-welcome .ops-header {
+    text-align: center;
+  }
+}
+
+@container schedule (max-width: 640px) {
+  .calendar-toolbar {
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .date-navigation {
+    flex-basis: 100%;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .date-navigation h2 {
+    flex: 1;
+    font-size: 16px;
+    text-align: right;
+  }
+
+  .view-switch {
+    width: 100%;
+  }
+
+  .view-switch button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+
+  .calendar-scroll:not(.week-calendar) full-calendar {
+    font-size: 12px;
+  }
+
+  .calendar-scroll-hint {
+    display: block;
+    margin: 12px 0 0;
+    color: var(--cui-secondary-color);
+    font-size: 12px;
+  }
+}
+
+@container schedule (max-width: 400px) {
+  .date-navigation {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .date-navigation h2 {
+    text-align: center;
+  }
+
+  .date-navigation .btn-group {
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .schedule-card > c-card-body {
+    padding: 12px;
+  }
+
+  .resource-category-toolbar {
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .resource-category-toolbar p {
+    flex-basis: 100%;
+  }
+
+  .resource-category-tabs {
+    max-width: 100%;
+  }
+
+  .configuration-card c-card-body {
+    padding: 14px;
+  }
+
+  .reservation-summary {
+    padding-inline: 14px;
+  }
+}
+
+@media (max-width: 575px) {
+  .business-hours-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .resource-create,
+  .resource-create.asset-form,
+  .group-create {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .group-create.asset-group-form {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .asset-group-form > button {
+    grid-column: 1 / -1;
+  }
+
+  .schedule-actions {
+    gap: 8px;
+  }
+}

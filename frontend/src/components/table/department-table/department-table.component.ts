@@ -1,5 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  SimpleChanges,
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  DestroyRef,
+  inject,
+} from '@angular/core';
 import { AvatarComponent, ButtonDirective, ModalToggleDirective } from '@coreui/angular';
 import { IColumn, SmartTableComponent, TemplateIdDirective } from '@coreui/angular-pro';
 import { IconDirective } from '@coreui/icons-angular';
@@ -10,12 +21,23 @@ import { PositionDeleteModalComponent } from '../../modal/position/position-dele
 
 @Component({
   selector: 'app-department-table',
-  imports: [CommonModule, AvatarComponent, ButtonDirective, ModalToggleDirective, IconDirective, SmartTableComponent, TemplateIdDirective, PositionDeleteModalComponent],
+  imports: [
+    CommonModule,
+    AvatarComponent,
+    ButtonDirective,
+    ModalToggleDirective,
+    IconDirective,
+    SmartTableComponent,
+    TemplateIdDirective,
+    PositionDeleteModalComponent,
+  ],
   templateUrl: './department-table.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './department-table.component.scss',
 })
 export class DepartmentTableComponent implements OnChanges {
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   @Input() data: Position[] = [];
   @Input() resetKey = 0;
   @Input() noMargin = true;
@@ -43,7 +65,11 @@ export class DepartmentTableComponent implements OnChanges {
       ...(!this.hideDeactiveButton ? [this.column('actions', '', false)] : []),
     ];
     this.loading = true;
-    queueMicrotask(() => this.loading = false);
+    queueMicrotask(() => {
+      if (this.destroyRef.destroyed) return;
+      this.loading = false;
+      this.cdr.detectChanges();
+    });
   }
 
   protected openDepartment(event: { item: Position }): void {

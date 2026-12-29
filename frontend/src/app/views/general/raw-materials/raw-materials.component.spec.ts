@@ -6,6 +6,7 @@ import { UserService } from '../../../services/user.service';
 import { ErrorService } from '../../../services/error.service';
 import { ToastrService } from '../../../services/toast.service';
 import { RawMaterialsComponent } from './raw-materials.component';
+import { of } from 'rxjs';
 
 describe('RawMaterialsComponent modal transitions', () => {
   let fixture: ComponentFixture<RawMaterialsComponent>;
@@ -37,7 +38,7 @@ describe('RawMaterialsComponent modal transitions', () => {
     await TestBed.configureTestingModule({
       imports: [RawMaterialsComponent],
       providers: [
-        { provide: RawMaterialsService, useValue: {} },
+        { provide: RawMaterialsService, useValue: { query: () => of({ content: [], totalElements: 0 }) } },
         { provide: UserService, useValue: { getCurrentUser: () => ({ name: 'Admin' }) } },
         { provide: ErrorService, useValue: {} },
         { provide: ToastrService, useValue: {} },
@@ -48,8 +49,8 @@ describe('RawMaterialsComponent modal transitions', () => {
     spyOn(history, 'back').and.callFake(() => {
       setTimeout(() => window.dispatchEvent(new PopStateEvent('popstate')));
     });
+    spyOn(RawMaterialsComponent.prototype, 'ngOnInit').and.stub();
     fixture = TestBed.createComponent(RawMaterialsComponent);
-    spyOn(fixture.componentInstance, 'ngOnInit').and.stub();
     state = fixture.componentInstance;
   });
 
@@ -72,10 +73,12 @@ describe('RawMaterialsComponent modal transitions', () => {
         if (action === 'Voltar') {
           history.back();
         } else {
-          const button = action === 'X'
-            ? confirmationElement.querySelector('button[cButtonClose]')!
-            : Array.from(confirmationElement.querySelectorAll('button'))
-              .find(element => element.textContent?.trim() === action)!;
+          const button =
+            action === 'X'
+              ? confirmationElement.querySelector('button[cButtonClose]')!
+              : Array.from(confirmationElement.querySelectorAll('button')).find(
+                  element => element.textContent?.trim() === action,
+                )!;
           (button as HTMLButtonElement).click();
         }
         settle();

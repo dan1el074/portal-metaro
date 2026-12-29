@@ -1,0 +1,200 @@
+@if (groups().length) {
+  <div
+    class="timeline-scroll"
+    stickyTableHeader
+    stickyTableHeaderPortal="app-schedule"
+    tabindex="0"
+    role="region"
+    aria-label="Timeline diária de reservas"
+  >
+    <table
+      class="schedule-timeline"
+      [style.--schedule-slot-count]="slots().length"
+    >
+      <thead [style.--schedule-slot-count]="slots().length">
+        <tr>
+          <th class="resource-column" scope="col">
+            {{
+              filter() === "ASSET"
+                ? "Ativos"
+                : filter() === "MEETING"
+                  ? "Salas de reunião"
+                  : "Recursos"
+            }}
+          </th>
+          <th class="time-column" scope="col">
+            <div class="timeline-hours">
+              @for (slot of slots(); track $index) {
+                <div
+                  [class.major]="slot.major"
+                  [class.half-hour]="slot.halfHour"
+                  [class.outside-working-hours]="slot.outside"
+                >
+                  @if (slot.major) {
+                    <span>{{ slot.label }}</span>
+                  }
+                </div>
+              }
+            </div>
+          </th>
+        </tr>
+      </thead>
+      @for (group of groups(); track group.id) {
+        <tbody [attr.aria-label]="group.name">
+          <tr class="timeline-group-row" (click)="toggleGroup(group.id)">
+            <th class="resource-column group-label" scope="rowgroup">
+              <button
+                type="button"
+                class="group-toggle"
+                [attr.aria-expanded]="!collapsedGroups().has(group.id)"
+                [attr.aria-controls]="'timeline-group-' + group.id"
+                (click)="$event.stopPropagation(); toggleGroup(group.id)"
+              >
+                <svg
+                  class="group-chevron"
+                  [class.collapsed]="collapsedGroups().has(group.id)"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+                <span class="group-title">
+                  {{ group.name }}
+                  @if (filter() === "ALL") {
+                    <small class="kind-label">{{
+                      group.kind === "MEETING" ? "Reunião" : "Ativo"
+                    }}</small>
+                  }
+                </span>
+              </button>
+            </th>
+            <td class="time-column timeline-group-background">
+              <div class="timeline-group-lane"></div>
+            </td>
+          </tr>
+        </tbody>
+        <tbody
+          [id]="'timeline-group-' + group.id"
+          [attr.aria-label]="'Recursos de ' + group.name"
+        >
+          @if (!collapsedGroups().has(group.id)) {
+            @for (resource of group.resources; track resource.id) {
+              <tr>
+                <th class="resource-column resource-label" scope="row">
+                  {{ resourceLabel(resource.id) }}
+                </th>
+                <td class="time-column">
+                  <div class="timeline-lane">
+                    <div class="timeline-slot-buttons">
+                      @for (slot of slots(); track $index) {
+                        <button
+                          type="button"
+                          [class.major]="slot.major"
+                          [class.half-hour]="slot.halfHour"
+                          [class.outside-working-hours]="slot.outside"
+                          [class.selected]="isSelected(resource.id, slot.date)"
+                          [attr.aria-label]="
+                            'Reservar ' +
+                            resourceLabel(resource.id) +
+                            ' em ' +
+                            (slot.date | date: 'dd/MM/yyyy HH:mm')
+                          "
+                          (pointerdown)="
+                            startSelection($event, slot.date, resource.id)
+                          "
+                          (pointerenter)="
+                            extendSelection(slot.date, resource.id)
+                          "
+                          (keydown.enter)="
+                            reserve.emit({
+                              day: slot.date,
+                              end: slotEnd(slot.date),
+                              resourceId: resource.id,
+                            })
+                          "
+                          (keydown.space)="
+                            $event.preventDefault();
+                            reserve.emit({
+                              day: slot.date,
+                              end: slotEnd(slot.date),
+                              resourceId: resource.id,
+                            })
+                          "
+                        ></button>
+                      }
+                    </div>
+                    @for (
+                      booking of timelineBookings(resource);
+                      track bookingKey(booking)
+                    ) {
+                      <button
+                        class="timeline-event"
+                        [class.asset]="group.kind === 'ASSET'"
+                        [style.--schedule-event-color]="
+                          group.color ||
+                          (group.kind === 'ASSET' ? '#7953bd' : '#2878bf')
+                        "
+                        [class.ongoing]="ongoing(booking)"
+                        [style.left]="placement(booking).left"
+                        [style.width]="placement(booking).width"
+                        [attr.aria-label]="eventDescription(booking)"
+                        (mouseenter)="hoverBooking.emit({ booking: booking, element: $any($event.currentTarget) })"
+                        (mouseleave)="hoverBooking.emit(null)"
+                        (pointerdown)="startMove($event, booking)"
+                        (click)="openEvent(booking)"
+                      >
+                        <span class="timeline-event-content">
+                        <strong>{{ booking.title }}</strong>
+                        <span class="timeline-event-time">
+                          {{
+                            booking.allDay
+                              ? "Dia todo"
+                              : (displayStart(booking) | date: "HH:mm") +
+                                " – " +
+                                (displayEnd(booking) | date: "HH:mm")
+                          }}
+                        </span>
+                        </span>
+                        @if (!booking.allDay && booking.canEdit !== false) {
+                          <span
+                            class="timeline-resize-handle start"
+                            aria-hidden="true"
+                            (pointerdown)="startResize($event, booking, 'start')"
+                            (click)="$event.stopPropagation()"
+                          ></span>
+                          <span
+                            class="timeline-resize-handle"
+                            aria-hidden="true"
+                            (pointerdown)="startResize($event, booking, 'end')"
+                            (click)="$event.stopPropagation()"
+                          ></span>
+                        }
+                      </button>
+                    }
+                    @if (nowPosition() >= 0 && nowPosition() < 100) {
+                      <div
+                        class="now-line"
+                        [style.left.%]="nowPosition()"
+                        [title]="'Agora: ' + (now() | date: 'dd/MM HH:mm')"
+                      ></div>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      }
+    </table>
+  </div>
+} @else {
+  <div class="timeline-empty" role="status">Não há eventos para mostrar</div>
+}

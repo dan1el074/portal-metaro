@@ -2,6 +2,23 @@
   display: block;
 }
 
+.date-time-field {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+:host ::ng-deep .date-picker {
+  --cui-date-picker-font-size: 14px;
+  --cui-date-picker-border-radius: 4px;
+}
+
+:host ::ng-deep .date-picker-input-group {
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 4px;
+}
+
 .form-label {
   color: var(--cui-medium-emphasis);
   font-size: 13px;

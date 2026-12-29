@@ -1,0 +1,295 @@
+@import '@fullcalendar/angular/skeleton.css';
+@import '@fullcalendar/angular/themes/breezy/theme.css';
+@import '@fullcalendar/angular/themes/breezy/palettes/indigo.css';
+
+app-schedule {
+  --fc-breezy-border-style: solid;
+  --fc-breezy-background: var(--cui-body-bg);
+  --fc-breezy-foreground: var(--cui-body-color);
+  --fc-breezy-muted-foreground: var(--cui-secondary-color);
+  --fc-breezy-strong-foreground: var(--cui-emphasis-color);
+  --fc-breezy-border: var(--cui-border-color);
+  --fc-breezy-muted-border: var(--cui-border-color-translucent);
+  --fc-breezy-strong-border: var(--cui-border-color);
+  --fc-breezy-faint: rgba(var(--cui-emphasis-color-rgb), 0.025);
+  --fc-breezy-muted: rgba(var(--cui-emphasis-color-rgb), 0.05);
+  --fc-breezy-strong: rgba(var(--cui-emphasis-color-rgb), 0.1);
+  --fc-breezy-stronger: rgba(var(--cui-emphasis-color-rgb), 0.14);
+  --fc-breezy-strongest: rgba(var(--cui-emphasis-color-rgb), 0.18);
+  --fc-breezy-secondary: var(--cui-body-bg);
+  --fc-breezy-primary: #285ea5;
+  --fc-breezy-primary-over: #3676c8;
+  --fc-breezy-now: #e34f65;
+  --schedule-date-danger: #d32f2f;
+  --schedule-other-month-bg: var(--cui-tertiary-bg);
+
+  @media (min-width: 1200px) {
+    .resources-modal:not(.resource-action-modal) .modal-dialog {
+      --cui-modal-width: 1000px;
+    }
+  }
+
+  .booking-modal .modal-content > div > form,
+  .resource-action-modal .modal-content > div > form {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .booking-modal .modal-dialog-scrollable .modal-content,
+  .resource-action-modal .modal-dialog-scrollable .modal-content {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .booking-modal .modal-content > div > form > .modal-body,
+  .resource-action-modal .modal-content > div > form > .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .booking-modal,
+  .resources-modal {
+    .modal-dialog:not(.modal-dialog-scrollable) .modal-content {
+      overflow: visible;
+    }
+
+    .date-picker {
+      --cui-date-picker-font-size: 14px;
+      --cui-date-picker-line-height: 1.5;
+      --cui-date-picker-border-radius: 6px;
+    }
+
+    .time-picker {
+      --cui-time-picker-font-size: 14px;
+      --cui-time-picker-line-height: 1.5;
+      --cui-time-picker-border-radius: 6px;
+    }
+
+    .form-multi-select {
+      --cui-form-multi-select-font-size: 14px;
+      --cui-form-multi-select-line-height: 1.5;
+      --cui-form-multi-select-border-radius: 6px;
+      --cui-form-multi-select-selection-padding-y: 8px;
+      --cui-form-multi-select-selection-padding-x: 12px;
+      --cui-form-multi-select-options-font-size: 14px;
+      --cui-form-multi-select-optgroup-label-font-size: 12px;
+      --cui-form-multi-select-optgroup-label-text-transform: none;
+    }
+
+    #booking-title,
+    .date-picker-input-group,
+    .time-picker-input-group,
+    .form-multi-select-input-group {
+      height: 40px;
+      min-height: 40px;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    #booking-title,
+    .date-picker-input-group,
+    .time-picker-input-group {
+      padding: 8px 12px;
+    }
+
+    .date-picker-input,
+    .time-picker-input,
+    .form-multi-select-search {
+      min-height: 0;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .form-multi-select-selection {
+      align-items: center;
+    }
+  }
+
+  .schedule-calendar-view {
+    overflow: clip;
+  }
+  .schedule-week-day-heading {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--cui-body-color);
+  }
+  .schedule-week-day-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-weight: 700;
+  }
+  .schedule-week-day-today {
+    color: #fff;
+    background: var(--fc-breezy-primary);
+  }
+  .schedule-floating-calendar-header {
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--fc-breezy-border);
+    border-radius: 8px 8px 0 0;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border: 1px solid var(--fc-breezy-border);
+      border-bottom: 0;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+  }
+  .month-calendar .schedule-day-number {
+    cursor: pointer;
+    font-weight: 600;
+    transition: background-color 150ms ease;
+
+    &:not(.schedule-today):hover {
+      background-color: var(--fc-breezy-muted);
+    }
+
+    &.schedule-red-day {
+      color: var(--schedule-date-danger, #d32f2f);
+    }
+
+    &.schedule-red-day.schedule-today {
+      color: #ffd1d8;
+    }
+  }
+  .month-calendar .schedule-all-day,
+  .month-calendar .schedule-timed {
+    --schedule-event-accent: color-mix(in srgb, var(--fc-event-color) 75%, #000);
+    border-inline-start: 4px solid var(--schedule-event-accent);
+  }
+  .month-calendar .schedule-event-dot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    align-self: center;
+    margin-inline: 5px;
+    border-radius: 50%;
+    background: var(--fc-event-color);
+  }
+  .month-calendar .schedule-other-month {
+    background: var(--schedule-other-month-bg);
+  }
+  .month-calendar .schedule-calendar-week {
+    min-height: 120px;
+  }
+
+  @media (max-width: 767.98px) {
+    .month-calendar .schedule-event-time {
+      display: none;
+    }
+
+    .week-calendar .schedule-week-day-heading {
+      font-size: 12px;
+      gap: 4px;
+    }
+
+    .week-calendar .schedule-week-day-number {
+      min-width: 24px;
+      height: 24px;
+      font-size: 12px;
+    }
+
+    .list-calendar {
+      font-size: 13px;
+    }
+
+    .list-calendar :has(> .schedule-list-day-label) {
+      font-size: 12px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      height: auto;
+    }
+
+    .list-calendar .schedule-event-title,
+    .list-calendar .schedule-event-time {
+      font-size: 12px;
+    }
+
+    .month-calendar .schedule-day-number {
+      margin-inline: auto;
+    }
+
+    .month-calendar .schedule-event-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (max-width: 450px) {
+    .list-calendar .schedule-weekday-suffix {
+      display: none;
+    }
+  }
+  @media (max-width: 500px) {
+    .month-calendar .schedule-calendar-view,
+    .month-calendar .schedule-calendar-header,
+    .month-calendar .schedule-calendar-body,
+    .month-calendar .schedule-floating-calendar-header,
+    .month-calendar .schedule-floating-calendar-header::after {
+      border-radius: 0;
+    }
+
+    .month-calendar .schedule-calendar-view,
+    .month-calendar .schedule-calendar-header,
+    .month-calendar .schedule-calendar-body,
+    .month-calendar .schedule-calendar-week,
+    .month-calendar .schedule-floating-calendar-header,
+    .month-calendar .schedule-floating-calendar-header::after,
+    .month-calendar [role='cell'],
+    .month-calendar [role='columnheader'] {
+      border-left: 0;
+      border-right: 0;
+    }
+  }
+  .week-calendar .schedule-outside-working-hours {
+    background: var(--schedule-other-month-bg);
+  }
+  .week-calendar .schedule-before-working-hours {
+    background: linear-gradient(to bottom, var(--schedule-other-month-bg) 50%, transparent 50%);
+  }
+  .week-calendar .schedule-after-working-hours {
+    background: linear-gradient(to bottom, transparent 50%, var(--schedule-other-month-bg) 50%);
+  }
+  .week-calendar .schedule-calendar-slot {
+    background-clip: padding-box;
+    pointer-events: none;
+  }
+  .schedule-ongoing {
+    outline: 2px solid #e34f65;
+    outline-offset: -2px;
+  }
+  .list-calendar .schedule-ongoing {
+    border-radius: 6px;
+  }
+}
+
+.schedule-reservation-tooltip {
+  display: block;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+html[data-coreui-theme='dark'] app-schedule {
+  --schedule-date-danger: #ff858d;
+  --schedule-other-month-bg: color-mix(in srgb, var(--cui-body-bg) 65%, #000);
+  --fc-breezy-popover: var(--cui-body-bg);
+  --fc-breezy-faint-foreground: #9ca3af;
+}
