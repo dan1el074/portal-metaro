@@ -1,33 +1,38 @@
 package br.com.metaro.portal.core.services;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import br.com.metaro.portal.core.dto.user.UserInsertDto;
 import br.com.metaro.portal.core.entities.Role;
 import br.com.metaro.portal.core.entities.User;
 import br.com.metaro.portal.core.repositories.RoleRepository;
 import br.com.metaro.portal.core.repositories.UserRepository;
 import br.com.metaro.portal.core.services.exceptions.UnprocessableEntityException;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
 @SpringBootTest
-@TestPropertySource(properties = {
+@TestPropertySource(
+    properties = {
         "external.datasource.jdbc-url=jdbc:h2:mem:user-service-role-validation-testdb",
         "external.datasource.driver-class-name=org.h2.Driver",
         "external.datasource.username=sa",
-        "external.datasource.password="
-})
+        "external.datasource.password=",
+    }
+)
 class UserServiceRoleValidationTests {
+
     @Autowired
     private UserService userService;
+
     @Autowired
     private UserRepository userRepository;
+
     @Autowired
     private RoleRepository roleRepository;
 
@@ -38,8 +43,8 @@ class UserServiceRoleValidationTests {
         UserInsertDto dto = validDto(inactiveRole.getId());
 
         assertThatThrownBy(() -> userService.insert(dto))
-                .isInstanceOf(UnprocessableEntityException.class)
-                .hasMessageContaining(inactiveRole.getAuthority());
+            .isInstanceOf(UnprocessableEntityException.class)
+            .hasMessageContaining(inactiveRole.getAuthority());
     }
 
     @Test
@@ -51,15 +56,45 @@ class UserServiceRoleValidationTests {
         dto.setPassword(null);
 
         assertThatThrownBy(() -> userService.update(existingUser.getId(), dto, "false"))
-                .isInstanceOf(UnprocessableEntityException.class)
-                .hasMessageContaining(inactiveRole.getAuthority());
+            .isInstanceOf(UnprocessableEntityException.class)
+            .hasMessageContaining(inactiveRole.getAuthority());
+    }
+
+    @Test
+    void exposesTheNewToolRoleToPortalAdministratorsAndRenamesSchedule() {
+        Role toolAdmin = roleRepository
+            .findAll()
+            .stream()
+            .filter(role -> "ROLE_STEP_FLOW_TOOL_ADMIN".equals(role.getAuthority()))
+            .findFirst()
+            .orElseThrow();
+        assertThat(toolAdmin.isActivated()).isTrue();
+        assertThat(toolAdmin.getFather().getAuthority()).isEqualTo("ROLE_STEP_FLOW");
+        assertThat(
+            roleRepository
+                .findAllAdminRoles()
+                .stream()
+                .map(role -> role.getAuthority())
+                .toList()
+        ).contains("ROLE_STEP_FLOW_TOOL_ADMIN");
+        assertThat(
+            roleRepository
+                .findAll()
+                .stream()
+                .filter(role -> "ROLE_SCHEDULE_ADMIN".equals(role.getAuthority()))
+                .findFirst()
+                .orElseThrow()
+                .getTitle()
+        ).isEqualTo("Agenda");
     }
 
     private Role findInactiveStepFlowAdminRole() {
-        return roleRepository.findAll().stream()
-                .filter(role -> "ROLE_STEP_FLOW_ADMIN".equals(role.getAuthority()))
-                .findFirst()
-                .orElseThrow();
+        return roleRepository
+            .findAll()
+            .stream()
+            .filter(role -> "ROLE_STEP_FLOW_ADMIN".equals(role.getAuthority()))
+            .findFirst()
+            .orElseThrow();
     }
 
     private UserInsertDto validDto(Long roleId) {
