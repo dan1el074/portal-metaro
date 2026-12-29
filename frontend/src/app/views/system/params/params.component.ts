@@ -12,7 +12,7 @@ import {
   ModalFooterComponent,
   ModalHeaderComponent,
   ModalTitleDirective,
-  SpinnerComponent
+  SpinnerComponent,
 } from '@coreui/angular';
 import { FormPasswordDirective } from '@coreui/angular-pro';
 import { ModalBackNavigationDirective } from '../../../directive/modal-back-navigation.directive';
@@ -45,11 +45,11 @@ import { UserService } from '../../../services/user.service';
     ModalBodyComponent,
     ModalFooterComponent,
     ButtonCloseDirective,
-    SpinnerComponent
+    SpinnerComponent,
   ],
   templateUrl: './params.component.html',
   styleUrl: './params.component.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParamsComponent implements OnInit {
   protected rawMaterialHistoryRetention = 1000;
@@ -93,7 +93,7 @@ export class ParamsComponent implements OnInit {
     private requestMailService: RequestMailService,
     private toasterService: ToastrService,
     private errorService: ErrorService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
   ) {}
 
   public ngOnInit(): void {
@@ -134,7 +134,7 @@ export class ParamsComponent implements OnInit {
         this.foccoConfigSaving = false;
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -163,7 +163,7 @@ export class ParamsComponent implements OnInit {
         this.bunnyConfigSaving = false;
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -186,14 +186,14 @@ export class ParamsComponent implements OnInit {
         this.requestMailConfigSaving = false;
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
   protected clearCache(): void {
     this.homeService.clearAllCache().subscribe({
       next: () => this.toasterService.success('Cache limpo com sucesso!'),
-      error: error => this.errorService.showError(error)
+      error: error => this.errorService.showError(error),
     });
   }
 
@@ -216,7 +216,7 @@ export class ParamsComponent implements OnInit {
         this.savingHistoryRetention = false;
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -236,7 +236,7 @@ export class ParamsComponent implements OnInit {
         this.activeSessionsError = 'Não foi possível carregar as sessões ativas.';
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -265,7 +265,7 @@ export class ParamsComponent implements OnInit {
         this.disconnectingSessions.delete(session.sessionId);
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -303,7 +303,7 @@ export class ParamsComponent implements OnInit {
         this.foccoConfigLoading = false;
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -320,7 +320,7 @@ export class ParamsComponent implements OnInit {
         this.bunnyConfigLoading = false;
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -330,16 +330,13 @@ export class ParamsComponent implements OnInit {
       next: config => {
         this.requestMailTo = config.to;
         this.requestMailConfigLoading = false;
-        if (!this.requestMailTo.trim()) {
-          this.toasterService.error('Configure o e-mail destinatário das solicitações de acesso.');
-        }
         this.cdr.detectChanges();
       },
       error: error => {
         this.requestMailConfigLoading = false;
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -355,7 +352,7 @@ export class ParamsComponent implements OnInit {
         this.historyRetentionLoading = false;
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 
@@ -376,7 +373,7 @@ export class ParamsComponent implements OnInit {
         this.emailLogsError = 'Não foi possível carregar o histórico de e-mails.';
         this.errorService.showError(error);
         this.cdr.detectChanges();
-      }
+      },
     });
   }
 }

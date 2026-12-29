@@ -1,0 +1,349 @@
+.timeline-scroll {
+  max-width: 100%;
+  overscroll-behavior-x: contain;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--cui-border-color);
+  border-radius: 8px;
+}
+
+.schedule-timeline {
+  --schedule-resource-width: 260px;
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  table-layout: fixed;
+  min-width: calc(
+    var(--schedule-resource-width) + var(--schedule-slot-count) * 24px
+  );
+  font-size: 12px;
+}
+
+.schedule-timeline th,
+.schedule-timeline td {
+  border-right: 1px solid var(--cui-border-color);
+  border-bottom: 1px solid var(--cui-border-color);
+}
+
+.resource-column {
+  width: var(--schedule-resource-width);
+  left: 0;
+}
+
+.schedule-timeline .resource-column {
+  position: sticky;
+  background: var(--cui-body-bg);
+  z-index: 3;
+  padding: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.schedule-timeline thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--cui-body-bg);
+}
+
+.schedule-timeline thead .resource-column {
+  z-index: 5;
+}
+
+.schedule-timeline .group-label,
+.timeline-group-background {
+  background: var(--cui-tertiary-bg);
+}
+
+.schedule-timeline .group-label {
+  padding: 0;
+  border-right: 0;
+}
+
+.timeline-group-row {
+  cursor: pointer;
+  user-select: none;
+}
+
+.timeline-group-row:hover .group-label,
+.timeline-group-row:hover .timeline-group-background {
+  background: color-mix(in srgb, var(--cui-primary) 8%, var(--cui-tertiary-bg));
+}
+
+.timeline-group-background {
+  position: relative;
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--cui-body-color);
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+}
+
+.group-toggle:focus-visible {
+  outline: 2px solid var(--cui-primary);
+  outline-offset: -2px;
+}
+
+.group-chevron {
+  flex: 0 0 24px;
+  width: 16px;
+  height: 16px;
+  transform: rotate(0deg);
+  transform-origin: center;
+  transition: transform 160ms ease;
+}
+
+.group-chevron:not(.collapsed) {
+  transform: rotate(90deg);
+}
+
+.group-title {
+  min-width: 0;
+}
+
+.schedule-timeline .resource-label {
+  padding-left: 34px;
+  font-weight: 400;
+}
+
+.timeline-group-lane {
+  position: absolute;
+  inset: 0;
+}
+
+.kind-label {
+  display: block;
+  font-size: 10px;
+  color: var(--cui-secondary-color);
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+.time-column {
+  padding: 0;
+}
+
+.timeline-hours,
+.timeline-slot-buttons {
+  display: grid;
+  grid-template-columns: repeat(var(--schedule-slot-count), minmax(0, 1fr));
+}
+
+.timeline-hours {
+  height: 46px;
+}
+
+.timeline-hours > div {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  border: 0;
+  color: var(--cui-secondary-color);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.timeline-hours span {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.timeline-lane {
+  height: 76px;
+  position: relative;
+}
+
+.timeline-slot-buttons {
+  position: absolute;
+  inset: 0;
+}
+
+.timeline-slot-buttons button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.timeline-slot-buttons button.selected {
+  background: var(--fc-breezy-highlight);
+}
+
+.timeline-hours > .outside-working-hours,
+.timeline-slot-buttons > .outside-working-hours {
+  background: var(--schedule-other-month-bg);
+  background-clip: padding-box;
+}
+
+.timeline-hours > .major:not(:first-child),
+.timeline-slot-buttons > .major:not(:first-child) {
+  border-left: 1px solid var(--cui-border-color);
+}
+
+.timeline-hours > .half-hour,
+.timeline-slot-buttons > .half-hour {
+  border-left: 1px dashed var(--cui-border-color-translucent);
+}
+
+.timeline-slot-buttons button:focus-visible {
+  outline: 2px solid var(--cui-primary);
+  outline-offset: -2px;
+}
+
+.timeline-event {
+  position: absolute;
+  top: 12px;
+  height: 50px;
+  min-width: 5px;
+  overflow: clip;
+  text-align: left;
+  border: 1px solid var(--schedule-event-color);
+  border-left: 3px solid var(--schedule-event-color);
+  background: color-mix(
+    in srgb,
+    var(--schedule-event-color) 15%,
+    var(--cui-body-bg)
+  );
+  color: var(--cui-body-color);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: calc(1 / 0.75);
+  border-radius: 6px;
+  padding: 5px;
+  z-index: 1;
+}
+
+.timeline-event strong,
+.timeline-event span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: inherit;
+}
+
+.timeline-event strong {
+  font-weight: 400;
+}
+
+.timeline-event .timeline-event-time {
+  font-weight: 500;
+}
+
+.timeline-event .timeline-event-content {
+  position: sticky;
+  left: calc(var(--schedule-resource-width) + 8px);
+  width: max-content;
+  max-width: 100%;
+  padding-left: 4px;
+  border-left: 3px solid var(--schedule-event-color);
+}
+
+.timeline-event .timeline-resize-handle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 9px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.timeline-event .timeline-resize-handle.start {
+  inset: 0 auto 0 0;
+}
+
+.timeline-event.ongoing {
+  outline: 2px solid #e34f65;
+  outline-offset: -2px;
+}
+
+.now-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #e34f65;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.now-line::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e34f65;
+}
+
+.timeline-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 0;
+  border: 1px solid var(--cui-border-color);
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--fc-breezy-muted-foreground, var(--cui-secondary-color));
+}
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+@container schedule (max-width: 640px) {
+  .timeline-empty {
+    font-size: 12px;
+  }
+
+  .schedule-timeline {
+    --schedule-resource-width: 156px;
+  }
+
+  .schedule-timeline {
+    font-size: 11px;
+  }
+
+  .schedule-timeline .resource-column {
+    padding: 8px;
+  }
+
+  .schedule-timeline .group-label {
+    padding: 0;
+  }
+
+  .timeline-hours {
+    height: 33px;
+  }
+
+  .group-toggle {
+    padding: 8px;
+  }
+
+  .schedule-timeline .resource-label {
+    padding-left: 26px;
+  }
+}
+
+@container schedule (max-width: 400px) {
+  .schedule-timeline {
+    --schedule-resource-width: 132px;
+  }
+}

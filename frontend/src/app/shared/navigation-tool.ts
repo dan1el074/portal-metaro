@@ -19,5 +19,14 @@ export function getNavigationTools(roles: ReadonlyArray<Role>): NavigationTool[]
       url: role.parentUrl + role.titleUrl
     }));
 
+  if (!tools.some(tool => tool.url === '/general/schedule')) {
+    tools.push({
+      id: -1,
+      parent: 'Geral',
+      parentUrl: '/general',
+      title: 'Agenda',
+      url: '/general/schedule'
+    });
+  }
   return tools;
 }

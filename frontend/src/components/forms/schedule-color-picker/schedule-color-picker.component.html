@@ -1,0 +1,112 @@
+<button
+  type="button"
+  class="color-swatch"
+  [class.compact]="compact()"
+  [style.background-color]="color()"
+  [disabled]="disabled()"
+  [attr.aria-label]="label() + ': ' + color()"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [attr.aria-controls]="open() ? panelId : null"
+  [cPopover]="picker"
+  [cPopoverTrigger]="[]"
+  [cPopoverVisible]="open()"
+  (cPopoverVisibleChange)="open.set($event)"
+  [cPopoverOptions]="{ strategy: 'fixed', placement: 'bottom-end' }"
+  (click)="toggle()"
+></button>
+<ng-template #picker>
+  <section
+    class="color-panel"
+    [id]="panelId"
+    role="dialog"
+    [attr.aria-label]="label()"
+    (keydown.escape)="open.set(false)"
+  >
+    <header>
+      <strong>Escolher cor</strong>
+      <button type="button" class="btn-close" aria-label="Fechar seletor de cor" (click)="open.set(false)"></button>
+    </header>
+    <div class="color-preview">
+      <span [style.background-color]="valid() ? hex() : color()"></span>
+      <label>
+        Hexadecimal
+        <input
+          cFormControl
+          type="text"
+          [ngModel]="hex()"
+          (ngModelChange)="select($event)"
+          [ngModelOptions]="{ standalone: true }"
+          maxlength="7"
+          spellcheck="false"
+          autocomplete="off"
+          [attr.aria-invalid]="!valid()"
+          aria-label="Cor hexadecimal"
+          (keydown.enter)="apply(); $event.preventDefault()"
+        />
+      </label>
+    </div>
+    <div class="palette" role="group" aria-label="Cores sugeridas">
+      @for (item of palette; track item) {
+        <button
+          type="button"
+          [style.background-color]="item"
+          [class.selected]="hex().toLowerCase() === item"
+          [attr.aria-label]="item"
+          [attr.aria-pressed]="hex().toLowerCase() === item"
+          (click)="select(item)"
+        ></button>
+      }
+    </div>
+    <label class="color-channel">
+      Matiz
+      <input
+        class="hue-slider"
+        type="range"
+        min="0"
+        max="360"
+        step="1"
+        [value]="hue()"
+        (input)="adjust('hue', $event)"
+        aria-label="Matiz"
+      />
+    </label>
+    <label class="color-channel">
+      Saturação
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        [value]="saturation()"
+        [style.background]="'linear-gradient(to right, #808080, ' + baseHue() + ')'"
+        (input)="adjust('saturation', $event)"
+        aria-label="Saturação"
+      />
+    </label>
+    <label class="color-channel">
+      Luminosidade
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        [value]="lightness()"
+        [style.background]="'linear-gradient(to right, #000, ' + baseHue() + ', #fff)'"
+        (input)="adjust('lightness', $event)"
+        aria-label="Luminosidade"
+      />
+    </label>
+    @if (!valid()) {
+      <small class="text-danger">Use uma cor como #7953bd.</small>
+    }
+    <footer>
+      <button cButton size="sm" color="secondary" variant="outline" type="button" (click)="open.set(false)">
+        Cancelar
+      </button>
+      <button cButton size="sm" color="primary" type="button" [disabled]="!valid() || disabled()" (click)="apply()">
+        Aplicar
+      </button>
+    </footer>
+  </section>
+</ng-template>

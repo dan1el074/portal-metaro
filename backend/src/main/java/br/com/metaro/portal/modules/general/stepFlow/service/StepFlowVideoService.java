@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StepFlowVideoService {
+
     private static final String EVIDENCE_VIDEO_PREFIX = "EVIDENCIA_";
     private final OrderRepository orderRepository;
     private final StepFlowVideoRepository stepFlowVideoRepository;
@@ -26,10 +27,10 @@ public class StepFlowVideoService {
     private final UserService userService;
 
     public StepFlowVideoService(
-            OrderRepository orderRepository,
-            StepFlowVideoRepository stepFlowVideoRepository,
-            VideoService videoService,
-            UserService userService
+        OrderRepository orderRepository,
+        StepFlowVideoRepository stepFlowVideoRepository,
+        VideoService videoService,
+        UserService userService
     ) {
         this.orderRepository = orderRepository;
         this.stepFlowVideoRepository = stepFlowVideoRepository;
@@ -45,9 +46,12 @@ public class StepFlowVideoService {
             throw new UnprocessableEntityException("Não é possível editar um pedido cancelado!");
         }
 
-        OrderStep currentStep = order.getSteps().stream()
-                .filter(step -> step.getStep().equals(order.getCurrentStep()))
-                .findFirst().orElseThrow(ResourceNotFoundException::new);
+        OrderStep currentStep = order
+            .getSteps()
+            .stream()
+            .filter(step -> step.getStep().equals(order.getCurrentStep()))
+            .findFirst()
+            .orElseThrow(ResourceNotFoundException::new);
 
         Video video = videoService.createPendingVideo(EVIDENCE_VIDEO_PREFIX + dto.getName());
         currentStep.addVideo(video);
@@ -72,11 +76,15 @@ public class StepFlowVideoService {
         User me = userService.authenticate();
 
         if (
-            !me.getPosition().getName().equals("Montagem Final")
-            && !me.getPosition().getName().equals("Almoxarifado")
-            && !me.getPosition().getName().equals("Qualidade")
-            && me.getAuthorities().stream().noneMatch(x ->
-                    x.getAuthority().equals("ROLE_ADMIN"))
+            !me.getPosition().getName().equals("Montagem Final") &&
+            !me.getPosition().getName().equals("Almoxarifado") &&
+            !me.getPosition().getName().equals("Qualidade") &&
+            me
+                .getAuthorities()
+                .stream()
+                .noneMatch(
+                    x -> x.getAuthority().equals("ROLE_ADMIN") || x.getAuthority().equals("ROLE_STEP_FLOW_TOOL_ADMIN")
+                )
         ) {
             throw new ForbiddenException("Você não tem permissão para excluir esse vídeo!");
         }
@@ -85,7 +93,6 @@ public class StepFlowVideoService {
     }
 
     private Video findStepFlowVideo(Long id) {
-        return stepFlowVideoRepository.findVideoById(id)
-                .orElseThrow(ResourceNotFoundException::new);
+        return stepFlowVideoRepository.findVideoById(id).orElseThrow(ResourceNotFoundException::new);
     }
 }
